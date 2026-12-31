@@ -1,4 +1,4 @@
-]<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl" class="dark">
 <head>
   <meta charset="UTF-8" />
@@ -751,7 +751,7 @@
           <label class="text-xs font-bold text-slate-300">كود دخول المالك</label>
           <input id="owner-code-input" type="text" dir="ltr" required placeholder="******" class="w-full px-4 py-3 text-center tracking-widest font-black rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-amber-400" />
         </div>
-        <div class="text-[11px] text-slate-400 bg-obsidian/80 border border-borderDark rounded-xl p-3 text-center">
+        <!-- <div class="text-[11px] text-slate-400 bg-obsidian/80 border border-borderDark rounded-xl p-3 text-center"></div> -->
         <div class="flex gap-2">
           <button type="submit" class="flex-1 py-3 rounded-xl bg-gradient-to-l from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-obsidian font-extrabold text-sm transition">
             تفعيل وضع المالك
@@ -775,7 +775,7 @@
   </div>
 
   <!-- نافذة إضافة / تعديل كابتن (للمالك فقط) -->
-</div>
+
   <div id="coach-form-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
     <div class="card-elevated rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 relative animate-slide-in space-y-4">
       <button type="button" onclick="closeModal('coach-form-modal')" class="absolute left-4 top-4 w-8 h-8 rounded-full bg-obsidian hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition">
@@ -979,6 +979,8 @@
       }
 
       if (!response.ok) {
+        if (response.status === 403 && method !== 'GET') syncSession().catch(console.error);
+
         const message = data?.error || `حدث خطأ في الاتصال بالسيرفر (${response.status})`;
         const err = new Error(message);
         err.status = response.status;
@@ -990,6 +992,27 @@
     // =====================================================
     // دوال مساعدة للواجهة (UI Helpers)
     // =====================================================
+        function refreshIcons() {
+      if (!window.lucide || !document.querySelector('i[data-lucide]')) return;
+      lucide.createIcons();
+      document.querySelectorAll('svg[data-lucide]').forEach((el) => el.removeAttribute('data-lucide'));
+    }
+
+    async function syncSession() {
+      const state = await apiFetch('/api/state/');
+      coaches = state.coaches || [];
+      if (!state.user?.isOwner) {
+        closeModal('coach-form-modal');
+        closeModal('confirm-modal');
+        confirmCallback = null;
+      }
+      applyUserSession(state.user, state.workouts || []);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) syncSession().catch(console.error);
+    });
+
     function showToast(message, type = 'success') {
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
@@ -1015,7 +1038,8 @@
     function openModal(id) {
       document.getElementById(id)?.classList.remove('hidden');
       document.body.classList.add('overflow-hidden');
-      if (window.lucide) lucide.createIcons();
+      refreshIcons();
+
     }
 
     function closeModal(id) {
@@ -1708,6 +1732,7 @@
         }
       });
     }
+      if (!isOwner) return;
 
     // =====================================================
     // التبويب الثاني: صورة الأسعار والاشتراكات
