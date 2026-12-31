@@ -1,0 +1,2316 @@
+]<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- توكن الحماية CSRF من جانجو لاستخدامه في طلبات POST -->
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title> GYM |  جيم</title>
+
+  <!-- Google Font: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            cairo: ['Cairo', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#0b0e13',
+            card: '#141923',
+            cardHover: '#1a2130',
+            borderDark: '#242c3b',
+            amberPeak: '#f59e0b',
+            amberLight: '#fb923c',
+            emeraldPR: '#10b981',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Chart.js CDN (للرسم البياني لتطور الأوزان) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- Lucide Icons CDN (للأيقونات) -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- التنسيقات المخصصة -->
+  <style>
+    * {
+      font-family: 'Cairo', system-ui, sans-serif;
+    }
+    body {
+      background-color: #0b0e13;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    /* تنسيق شريط التمرير */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0e13;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #242c3b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #f59e0b;
+    }
+    /* إخفاء شريط التمرير الأفقي للتبويبات على الموبايل */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .glass-header {
+      background: rgba(11, 14, 19, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .tab-active {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(251, 146, 60, 0.12));
+      border-color: #f59e0b !important;
+      color: #fbbf24 !important;
+    }
+    .card-elevated {
+      background: #141923;
+      border: 1px solid #242c3b;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card-elevated:hover {
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+    @keyframes slideIn {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-in {
+      animation: slideIn 0.28s ease-out forwards;
+    }
+    /* إخفاء أسهم حقول الأرقام لتصميم أنظف */
+    input[type='number']::-webkit-inner-spin-button,
+    input[type='number']::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type='number'] {
+      -moz-appearance: textfield;
+       appearance: textfield
+    }
+    /* عرض الأرقام والأسماء الإنجليزية من اليسار لليمين داخل واجهة عربية */
+    .ltr-num {
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    /* تنسيق خاص عند سحب صورة وإفلاتها */
+    .dropzone-active {
+      border-color: #f59e0b !important;
+      background-color: rgba(245, 158, 11, 0.08) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- حاوية الإشعارات المنبثقة (Toasts) -->
+  <div id="toast-container" class="fixed bottom-5 left-5 z-[100] flex flex-col gap-2 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none"></div>
+
+  <!-- الشريط العلوي الثابت (Header) -->
+  <header class="glass-header sticky top-0 z-40 border-b border-borderDark">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 md:h-20 gap-3">
+        <!-- شعار الجيم -->
+        <button type="button" onclick="switchTab('coaches')" class="flex items-center gap-3 text-right focus:outline-none group">
+          <div class="w-10 h-10 md:w-11 md:h-11 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-105 transition">
+            <i data-lucide="dumbbell" class="w-5 h-5 md:w-6 md:h-6 text-obsidian stroke-[2.5]"></i>
+          </div>
+          <div class="leading-tight">
+            <div class="flex items-center gap-2">
+              <span class="font-black text-lg md:text-xl tracking-wide text-white ltr-num"> GYM</span>
+              <span class="hidden sm:inline-block text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">GYM</span>
+            </div>
+            <p class="text-[11px] md:text-xs text-slate-400 font-medium"> جيم — قوة • التزام • نتائج</p>
+          </div>
+        </button>
+
+        <!-- تبويبات التنقل للشاشات الكبيرة -->
+        <nav class="hidden lg:flex items-center gap-2 bg-[#0f131b] p-1.5 rounded-2xl border border-borderDark">
+          <button type="button" data-tab="coaches" onclick="switchTab('coaches')" class="nav-tab flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold border border-transparent text-slate-300 hover:text-white transition">
+            <i data-lucide="users" class="w-4 h-4"></i>
+            <span>الكباتن</span>
+          </button>
+          <button type="button" data-tab="pricing" onclick="switchTab('pricing')" class="nav-tab flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold border border-transparent text-slate-300 hover:text-white transition">
+            <i data-lucide="tag" class="w-4 h-4"></i>
+            <span>الأسعار والاشتراكات</span>
+          </button>
+          <button type="button" data-tab="tracker" onclick="switchTab('tracker')" class="nav-tab flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold border border-transparent text-slate-300 hover:text-white transition">
+            <i data-lucide="activity" class="w-4 h-4"></i>
+            <span>سجل الأوزان والعدات</span>
+          </button>
+        </nav>
+
+        <!-- منطقة الحساب / زر تسجيل الدخول -->
+        <div id="header-auth-area" class="flex items-center gap-2"></div>
+      </div>
+
+      <!-- تبويبات التنقل للموبايل والتابلت -->
+      <div class="flex lg:hidden items-center gap-1.5 pb-3 overflow-x-auto no-scrollbar">
+        <button type="button" data-tab="coaches" onclick="switchTab('coaches')" class="nav-tab flex-1 min-w-[105px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-borderDark bg-card text-slate-300 transition whitespace-nowrap">
+          <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+          <span>الكباتن</span>
+        </button>
+        <button type="button" data-tab="pricing" onclick="switchTab('pricing')" class="nav-tab flex-1 min-w-[125px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-borderDark bg-card text-slate-300 transition whitespace-nowrap">
+          <i data-lucide="tag" class="w-4 h-4 shrink-0"></i>
+          <span>الأسعار والاشتراكات</span>
+        </button>
+        <button type="button" data-tab="tracker" onclick="switchTab('tracker')" class="nav-tab flex-1 min-w-[125px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold border border-borderDark bg-card text-slate-300 transition whitespace-nowrap">
+          <i data-lucide="activity" class="w-4 h-4 shrink-0"></i>
+          <span>سجل الأوزان</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- شريط تنبيه تفعيل وضع مالك الجيم -->
+  <div id="owner-mode-banner" class="hidden bg-gradient-to-l from-amber-500/20 via-orange-500/15 to-amber-500/20 border-b border-amber-500/35">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+      <div class="flex items-center gap-2 text-amber-300 font-bold">
+        <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+        <span>وضع المالك مفعّل — يمكنك تعديل صورة الأسعار وإدارة بيانات الكباتن مباشرة</span>
+      </div>
+      <button type="button" onclick="openOwnerCodeModal()" class="text-xs text-slate-200 hover:text-white underline underline-offset-4">إدارة صلاحية المالك</button>
+    </div>
+  </div>
+
+  <!-- المحتوى الرئيسي -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
+
+    <!-- ===================================================== -->
+    <!-- التبويب الأول: الكباتن                                -->
+    <!-- ===================================================== -->
+    <section id="section-coaches" class="tab-section space-y-6 animate-slide-in">
+      <!-- البانر الترحيبي -->
+      <div class="relative overflow-hidden rounded-3xl border border-borderDark bg-gradient-to-bl from-[#18202f] via-card to-[#0f131b] p-6 md:p-8">
+        <div class="absolute -left-16 -top-16 w-64 h-64 rounded-full bg-amber-500/10 blur-3xl pointer-events-none"></div>
+        <div class="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div class="space-y-2 max-w-2xl">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+              <i data-lucide="award" class="w-3.5 h-3.5"></i>
+              نخبة المدربين المعتمدين
+            </span>
+            <h1 class="text-2xl md:text-4xl font-black text-white leading-snug">
+              فريق كباتن <span class="text-transparent bg-clip-text bg-gradient-to-l from-amber-400 to-orange-500">جيم</span>
+            </h1>
+            <p class="text-sm md:text-base text-slate-300 leading-relaxed">
+              تعرّف على خبرات وشهادات مدربينا المعتمدين دولياً لمساعدتك في الوصول لهدفك سواء بناء العضلات، القوة البدنية، التنشيف أو التأهيل.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 shrink-0">
+            <button id="btn-add-coach" type="button" onclick="openCoachFormModal()" class="hidden items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-l from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-obsidian font-extrabold text-sm shadow-lg shadow-amber-500/20 transition">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+              <span>إضافة كابتن جديد</span>
+            </button>
+            <div class="flex items-center gap-4 px-5 py-3 rounded-2xl bg-obsidian/70 border border-borderDark">
+              <div class="text-center">
+                <div id="coaches-count-badge" class="text-xl font-black text-amber-400 ltr-num">0</div>
+                <div class="text-[11px] text-slate-400">كابتن معتمد</div>
+              </div>
+              <div class="w-px h-8 bg-borderDark"></div>
+              <div class="text-center">
+                <div id="coaches-exp-badge" class="text-xl font-black text-emerald-400 ltr-num">+30</div>
+                <div class="text-[11px] text-slate-400">سنة خبرة مجمعة</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- حالة التحميل المؤقتة (Skeleton) -->
+      <div id="coaches-loading" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class="card-elevated rounded-3xl p-5 animate-pulse space-y-4">
+          <div class="h-64 bg-slate-800/70 rounded-2xl"></div>
+          <div class="h-5 bg-slate-800/70 rounded w-2/3"></div>
+          <div class="h-4 bg-slate-800/70 rounded w-full"></div>
+          <div class="h-4 bg-slate-800/70 rounded w-5/6"></div>
+        </div>
+        <div class="card-elevated rounded-3xl p-5 animate-pulse space-y-4">
+          <div class="h-64 bg-slate-800/70 rounded-2xl"></div>
+          <div class="h-5 bg-slate-800/70 rounded w-2/3"></div>
+          <div class="h-4 bg-slate-800/70 rounded w-full"></div>
+          <div class="h-4 bg-slate-800/70 rounded w-5/6"></div>
+        </div>
+        <div class="card-elevated rounded-3xl p-5 animate-pulse space-y-4 hidden lg:block">
+          <div class="h-64 bg-slate-800/70 rounded-2xl"></div>
+          <div class="h-5 bg-slate-800/70 rounded w-2/3"></div>
+          <div class="h-4 bg-slate-800/70 rounded w-full"></div>
+          <div class="h-4 bg-slate-800/70 rounded w-5/6"></div>
+        </div>
+      </div>
+
+      <!-- شبكة كروت الكباتن -->
+      <div id="coaches-grid" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- التبويب الثاني: الأسعار والاشتراكات                   -->
+    <!-- ===================================================== -->
+    <section id="section-pricing" class="tab-section hidden space-y-6 animate-slide-in">
+      <!-- العنوان -->
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 mb-2">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            الباقات الرسمية المحدثة
+          </span>
+          <h2 class="text-2xl md:text-3xl font-black text-white">أسعار الاشتراكات والعروض</h2>
+          <p class="text-sm text-slate-400 mt-1">اضغط على صورة الأسعار لتكبيرها ومشاهدة كافة التفاصيل بوضوح على الموبايل.</p>
+        </div>
+        <button type="button" onclick="openLightbox()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-card hover:bg-cardHover border border-borderDark text-sm font-bold text-slate-200 transition self-start md:self-auto">
+          <i data-lucide="zoom-in" class="w-4 h-4 text-amber-400"></i>
+          <span>تكبير الصورة</span>
+        </button>
+      </div>
+
+      <!-- لوحة تحكم المالك لتغيير صورة الأسعار (تظهر فقط عند تفعيل وضع المالك) -->
+      <div id="owner-pricing-panel" class="hidden card-elevated rounded-3xl p-5 md:p-6 border-amber-500/40 bg-gradient-to-bl from-[#1b1f29] to-card space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-borderDark pb-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
+              <i data-lucide="image-plus" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="font-extrabold text-white text-base md:text-lg">إدارة صورة الأسعار (صلاحية المالك)</h3>
+              <p class="text-xs text-slate-400">ارفع صورة أسعار جديدة من جهازك أو ضع رابط صورة لتظهر فوراً لجميع زوار الجيم.</p>
+            </div>
+          </div>
+          <button type="button" onclick="restoreDefaultPricingPoster()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>استعادة التصميم الافتراضي</span>
+          </button>
+        </div>
+
+        <!-- التبديل بين رفع ملف أو رابط خارجي -->
+        <div class="flex gap-2 bg-obsidian p-1 rounded-xl w-fit border border-borderDark">
+          <button id="price-mode-file-btn" type="button" onclick="setPriceInputMode('file')" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-obsidian transition">رفع صورة من الجهاز</button>
+          <button id="price-mode-url-btn" type="button" onclick="setPriceInputMode('url')" class="px-4 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition">رابط صورة خارجي (URL)</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+          <div class="space-y-4">
+            <!-- منطقة رفع الصورة -->
+            <div id="price-file-input-wrap">
+              <label for="pricing-file-input" id="pricing-dropzone" class="flex flex-col items-center justify-center gap-2 p-6 border-2 border-dashed border-slate-600 hover:border-amber-400 rounded-2xl bg-obsidian/60 cursor-pointer transition text-center">
+                <div class="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                  <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                </div>
+                <p class="text-sm font-bold text-white">اضغط لاختيار صورة أو اسحبها هنا</p>
+                <p class="text-xs text-slate-400">يدعم JPG و PNG و WEBP حتى 8 ميجابايت — تُحفظ على السيرفر مباشرة</p>
+                <input id="pricing-file-input" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+
+            <!-- إدخال رابط خارجي -->
+            <div id="price-url-input-wrap" class="hidden space-y-2">
+              <label class="text-xs font-bold text-slate-300 block">رابط الصورة (https://...)</label>
+              <input id="pricing-url-input" type="url" dir="ltr" placeholder="https://example.com/gym-prices.jpg" oninput="handlePricingUrlPreview(this.value)" class="w-full px-4 py-3 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+            </div>
+
+            <!-- عنوان / ملاحظة العرض -->
+            <div class="space-y-2">
+              <label class="text-xs font-bold text-slate-300 block">ملاحظة أو عنوان للعرض (تظهر أسفل الصورة)</label>
+              <input id="pricing-caption-input" type="text" placeholder="مثال: الأسعار شاملة استخدام جميع الأجهزة والكورسات الجماعية" class="w-full px-4 py-3 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+            </div>
+
+            <button id="btn-save-pricing" type="button" onclick="savePricingImage()" class="w-full flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-gradient-to-l from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-obsidian font-extrabold text-sm shadow-lg shadow-amber-500/20 transition disabled:opacity-60">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>حفظ ونشر صورة الأسعار</span>
+            </button>
+          </div>
+
+          <!-- صندوق المعاينة قبل النشر -->
+          <div class="space-y-2">
+            <span class="text-xs font-bold text-slate-300 block">معاينة قبل النشر:</span>
+            <div class="rounded-2xl border border-borderDark bg-obsidian overflow-hidden aspect-[4/3] flex items-center justify-center relative">
+              <img id="pricing-preview-img" src="" alt="معاينة صورة الأسعار" class="max-h-full max-w-full object-contain hidden" />
+              <div id="pricing-preview-placeholder" class="text-center p-6 text-slate-500 text-xs space-y-2">
+                <i data-lucide="image" class="w-8 h-8 mx-auto opacity-50"></i>
+                <p>اختر صورة جديدة أو اكتب رابطاً لمعاينتها هنا قبل النشر</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- عرض صورة الأسعار الرسمية -->
+      <div class="card-elevated rounded-3xl p-4 sm:p-6 md:p-8 space-y-5">
+        <div class="relative rounded-2xl overflow-hidden bg-obsidian border border-borderDark group cursor-zoom-in flex items-center justify-center min-h-[260px]" onclick="openLightbox()">
+          <img id="pricing-display-img" src="" alt="أسعار اشتراكات أو إس جيم" class="w-full max-w-3xl mx-auto h-auto object-contain rounded-xl shadow-2xl transition duration-300 group-hover:scale-[1.01]" />
+          <div class="absolute bottom-4 left-4 flex items-center gap-2 px-3.5 py-2 rounded-full bg-obsidian/85 backdrop-blur border border-slate-700 text-xs font-bold text-white opacity-90 group-hover:opacity-100 transition">
+            <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>اضغط للتكبير</span>
+          </div>
+        </div>
+
+        <!-- شريط الملاحظة وتاريخ التحديث -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-borderDark">
+          <div class="flex items-start gap-2.5">
+            <i data-lucide="info" class="w-5 h-5 text-amber-400 shrink-0 mt-0.5"></i>
+            <p id="pricing-display-caption" class="text-sm text-slate-200 font-medium leading-relaxed">
+              الأسعار شاملة استخدام جميع الأجهزة، الكارديو، والخزائن اليومية.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-slate-400 bg-obsidian px-3.5 py-2 rounded-xl border border-borderDark shrink-0">
+            <i data-lucide="clock" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>آخر تحديث:</span>
+            <span id="pricing-updated-at" class="text-slate-200 font-bold">التصميم الافتراضي</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- رابط دخول المالك -->
+      <div id="owner-cta-footer" class="text-center pt-2">
+        <button type="button" onclick="openOwnerAccessFlow()" class="inline-flex items-center gap-2 text-xs sm:text-sm text-slate-400 hover:text-amber-400 transition px-4 py-2 rounded-xl hover:bg-card">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span>أنت مالك الجيم؟ سجل الدخول لتحديث صورة الأسعار</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- التبويب الثالث: سجل الأوزان والعدات (اللاعب)          -->
+    <!-- ===================================================== -->
+    <section id="section-tracker" class="tab-section hidden space-y-6 animate-slide-in">
+      <!-- واجهة الزائر (غير مسجل الدخول) -->
+      <div id="tracker-guest-view" class="card-elevated rounded-3xl p-6 sm:p-10 max-w-xl mx-auto text-center space-y-6 my-4">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-500/10 border border-amber-500/30 flex items-center justify-center">
+          <i data-lucide="dumbbell" class="w-8 h-8 text-amber-400"></i>
+        </div>
+        <div class="space-y-2">
+          <h2 class="text-2xl font-black text-white">سجّل دخولك لمتابعة أوزانك وعداتك</h2>
+          <p class="text-sm text-slate-400 leading-relaxed">
+            كل لاعب ليه حساب خاص بيه محفوظ بأمان في قاعدة بيانات الجيم لتسجيل التمارين، الأوزان، العدات، متابعة الأرقام القياسية <span class="text-emerald-400 font-bold ltr-num">PR 🏆</span>، ومشاهدة منحنى تطورك.
+          </p>
+        </div>
+
+        <!-- التبديل بين تسجيل الدخول وإنشاء حساب -->
+        <div class="bg-obsidian p-1 rounded-2xl border border-borderDark flex gap-1">
+          <button id="inline-tab-login" type="button" onclick="setInlineAuthMode('login')" class="flex-1 py-2.5 rounded-xl text-sm font-bold bg-amber-500 text-obsidian transition">تسجيل الدخول</button>
+          <button id="inline-tab-register" type="button" onclick="setInlineAuthMode('register')" class="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-300 hover:text-white transition">إنشاء حساب جديد</button>
+        </div>
+
+        <form id="inline-auth-form" onsubmit="handleInlineAuthSubmit(event)" class="space-y-4 text-right">
+          <div id="inline-name-group" class="hidden space-y-1.5">
+            <label class="text-xs font-bold text-slate-300">الاسم الكامل</label>
+            <input id="inline-auth-name" type="text" placeholder="مثال: أحمد محمد" class="w-full px-4 py-3 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+          </div>
+          <div class="space-y-1.5">
+            <label id="inline-auth-email-label" class="text-xs font-bold text-slate-300">البريد الإلكتروني أو اسم المستخدم</label>
+            <input id="inline-auth-email" type="text" dir="ltr" required placeholder="player@example.com" class="w-full px-4 py-3 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-xs font-bold text-slate-300">كلمة المرور</label>
+            <input id="inline-auth-password" type="password" dir="ltr" required placeholder="••••••" class="w-full px-4 py-3 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+          </div>
+          <button id="inline-auth-submit" type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-l from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-obsidian font-extrabold text-sm shadow-lg shadow-amber-500/20 transition">
+            تسجيل الدخول
+          </button>
+        </form>
+      </div>
+
+      <!-- مساحة عمل اللاعب بعد تسجيل الدخول -->
+      <div id="tracker-member-view" class="hidden space-y-6">
+        <!-- شريط الترحيب -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-2xl md:text-3xl font-black text-white flex flex-wrap items-center gap-2">
+              <span>سجل تمرينك</span>
+              <span id="tracker-player-name" class="text-amber-400"></span>
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1">كل تمرين تسجله يتحفظ في حسابك الخاص ويحسب لك أعلى وزن (PR) والحجم التدريبي تلقائياً.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-bold">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              محفوظ في حسابك
+            </span>
+          </div>
+        </div>
+
+        <!-- بطاقات الإحصائيات السريعة (KPIs) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="card-elevated rounded-2xl p-4 sm:p-5 space-y-1">
+            <div class="flex items-center justify-between text-slate-400 text-xs font-bold">
+              <span>إجمالي السجلات</span>
+              <i data-lucide="list-checks" class="w-4 h-4 text-amber-400"></i>
+            </div>
+            <div id="kpi-total-entries" class="text-2xl sm:text-3xl font-black text-white ltr-num">0</div>
+            <div class="text-[11px] text-slate-500">جلسة / تمرين مسجل</div>
+          </div>
+          <div class="card-elevated rounded-2xl p-4 sm:p-5 space-y-1">
+            <div class="flex items-center justify-between text-slate-400 text-xs font-bold">
+              <span>أعلى وزن مسجل (PR)</span>
+              <i data-lucide="trophy" class="w-4 h-4 text-emerald-400"></i>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="kpi-max-weight" class="text-2xl sm:text-3xl font-black text-emerald-400 ltr-num">0</span>
+              <span class="text-xs text-slate-400 font-bold">كجم</span>
+            </div>
+            <div id="kpi-max-exercise" class="text-[11px] text-slate-500 truncate">لا يوجد بعد</div>
+          </div>
+          <div class="card-elevated rounded-2xl p-4 sm:p-5 space-y-1">
+            <div class="flex items-center justify-between text-slate-400 text-xs font-bold">
+              <span>الحجم التدريبي الكلي</span>
+              <i data-lucide="flame" class="w-4 h-4 text-orange-400"></i>
+            </div>
+            <div class="flex items-baseline gap-1.5">
+              <span id="kpi-total-volume" class="text-2xl sm:text-3xl font-black text-amber-400 ltr-num">0</span>
+              <span class="text-xs text-slate-400 font-bold">كجم</span>
+            </div>
+            <div class="text-[11px] text-slate-500">الوزن × العدات × المجموعات</div>
+          </div>
+          <div class="card-elevated rounded-2xl p-4 sm:p-5 space-y-1">
+            <div class="flex items-center justify-between text-slate-400 text-xs font-bold">
+              <span>التمارين المتابعة</span>
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-sky-400"></i>
+            </div>
+            <div id="kpi-unique-exercises" class="text-2xl sm:text-3xl font-black text-white ltr-num">0</div>
+            <div class="text-[11px] text-slate-500">تمرين مختلف</div>
+          </div>
+        </div>
+
+        <!-- نموذج التسجيل + الرسم البياني -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <!-- نموذج تسجيل تمرين جديد -->
+          <div class="xl:col-span-5 card-elevated rounded-3xl p-5 sm:p-6 space-y-5">
+            <div class="flex items-center gap-2.5 border-b border-borderDark pb-3.5">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="font-extrabold text-white text-base">تسجيل تمرين جديد</h3>
+                <p class="text-[11px] text-slate-400">إدخال سريع ومريح أثناء التمرين على الموبايل</p>
+              </div>
+            </div>
+
+            <form id="workout-form" onsubmit="handleWorkoutSubmit(event)" class="space-y-4">
+              <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1.5">
+                  <label class="text-xs font-bold text-slate-300">التاريخ</label>
+                  <input id="w-date" type="date" dir="ltr" required class="w-full px-3 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white" />
+                </div>
+                <div class="space-y-1.5">
+                  <label class="text-xs font-bold text-slate-300">العضلة / اليوم</label>
+                  <select id="w-muscle" required class="w-full px-3 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white">
+                    <option value="صدر">صدر</option>
+                    <option value="ظهر">ظهر</option>
+                    <option value="أرجل">أرجل</option>
+                    <option value="أكتاف">أكتاف</option>
+                    <option value="ذراع">ذراع</option>
+                    <option value="بطن">بطن</option>
+                    <option value="أخرى">أخرى</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <label class="text-xs font-bold text-slate-300">اسم التمرين (اختر أو اكتب تمرينك)</label>
+                <input id="w-exercise" list="popular-exercises" required placeholder="مثال: بنش بريس بار مستوي" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+                <datalist id="popular-exercises">
+                  <option value="بنش بريس بار مستوي (Barbell Bench Press)"></option>
+                  <option value="بنش بريس دمبل عالي (Incline Dumbbell Press)"></option>
+                  <option value="تفتيح صدر جهاز (Pec Deck Fly)"></option>
+                  <option value="سكوات بار (Barbell Squat)"></option>
+                  <option value="دفع أرجل جهاز (Leg Press)"></option>
+                  <option value="ديدليفت (Deadlift)"></option>
+                  <option value="سحب عالي أمامي (Lat Pulldown)"></option>
+                  <option value="تجديف بار (Barbell Row)"></option>
+                  <option value="بار كتف أمامي (Overhead Press)"></option>
+                  <option value="رفرفة جانبي دمبل (Lateral Raise)"></option>
+                  <option value="بايسبس بار (Barbell Curl)"></option>
+                  <option value="ترايسبس حبل (Cable Triceps Pushdown)"></option>
+                  <option value="بلانك / بطن كابل (Cable Crunch)"></option>
+                </datalist>
+              </div>
+
+              <!-- عداد الوزن السريع -->
+              <div class="space-y-1.5">
+                <label class="text-xs font-bold text-slate-300">الوزن (كجم)</label>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="stepInput('w-weight', -2.5, 0)" class="w-12 h-11 rounded-xl bg-obsidian hover:bg-slate-800 border border-borderDark text-slate-200 font-black text-sm transition ltr-num">-2.5</button>
+                  <input id="w-weight" type="number" step="0.5" min="0" required value="60" dir="ltr" class="flex-1 text-center py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-lg font-black text-amber-400" />
+                  <button type="button" onclick="stepInput('w-weight', 2.5, 0)" class="w-12 h-11 rounded-xl bg-obsidian hover:bg-slate-800 border border-borderDark text-amber-400 font-black text-sm transition ltr-num">+2.5</button>
+                </div>
+              </div>
+
+              <!-- عداد العدات والمجموعات -->
+              <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1.5">
+                  <label class="text-xs font-bold text-slate-300">العدات (Reps)</label>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="stepInput('w-reps', -1, 1)" class="w-9 h-10 rounded-xl bg-obsidian hover:bg-slate-800 border border-borderDark text-slate-200 font-black transition">-</button>
+                    <input id="w-reps" type="number" min="1" required value="10" dir="ltr" class="w-full text-center py-2 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-base font-black text-white" />
+                    <button type="button" onclick="stepInput('w-reps', 1, 1)" class="w-9 h-10 rounded-xl bg-obsidian hover:bg-slate-800 border border-borderDark text-amber-400 font-black transition">+</button>
+                  </div>
+                </div>
+                <div class="space-y-1.5">
+                  <label class="text-xs font-bold text-slate-300">المجموعات (Sets)</label>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="stepInput('w-sets', -1, 1)" class="w-9 h-10 rounded-xl bg-obsidian hover:bg-slate-800 border border-borderDark text-slate-200 font-black transition">-</button>
+                    <input id="w-sets" type="number" min="1" required value="3" dir="ltr" class="w-full text-center py-2 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-base font-black text-white" />
+                    <button type="button" onclick="stepInput('w-sets', 1, 1)" class="w-9 h-10 rounded-xl bg-obsidian hover:bg-slate-800 border border-borderDark text-amber-400 font-black transition">+</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <label class="text-xs font-bold text-slate-300">ملاحظات (اختياري)</label>
+                <input id="w-notes" type="text" placeholder="مثال: دروب سيت، تكنيك مظبوط، مجهود عالي..." class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+              </div>
+
+              <button id="btn-submit-workout" type="submit" class="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-gradient-to-l from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-obsidian font-extrabold text-sm shadow-lg shadow-amber-500/20 transition">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                <span>تسجيل التمرين</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- بطاقة منحنى تطور الأوزان -->
+          <div class="xl:col-span-7 card-elevated rounded-3xl p-5 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-borderDark pb-3.5">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+                  <i data-lucide="trending-up" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h3 class="font-extrabold text-white text-base">منحنى تطور الأوزان</h3>
+                  <p class="text-[11px] text-slate-400">اختر أي تمرين لمشاهدة تطور أوزانك بمرور الوقت</p>
+                </div>
+              </div>
+              <select id="chart-exercise-select" onchange="renderProgressChart()" class="px-3.5 py-2 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-xs sm:text-sm font-bold text-white min-w-[200px]">
+                <option value="">لا توجد تمارين مسجلة</option>
+              </select>
+            </div>
+
+            <div class="relative h-[280px] sm:h-[320px] w-full">
+              <canvas id="progress-chart"></canvas>
+              <div id="chart-empty-state" class="absolute inset-0 flex flex-col items-center justify-center text-center p-6 text-slate-500 space-y-2 bg-card/90 rounded-2xl">
+                <i data-lucide="line-chart" class="w-10 h-10 opacity-40 text-amber-400"></i>
+                <p class="text-sm font-bold text-slate-300">لا توجد بيانات كافية للرسم البياني بعد</p>
+                <p class="text-xs">سجّل أول تمرين لك وسيظهر منحنى تطورك هنا تلقائياً.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- جدول وسجل التمارين السابقة -->
+        <div class="card-elevated rounded-3xl p-5 sm:p-6 space-y-5">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <h3 class="font-extrabold text-white text-lg flex items-center gap-2">
+              <i data-lucide="history" class="w-5 h-5 text-amber-400"></i>
+              <span>سجل التمارين السابقة</span>
+            </h3>
+            <div class="relative w-full md:w-72">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
+              <input id="workout-search" type="text" oninput="renderWorkoutHistory()" placeholder="ابحث باسم التمرين أو الملاحظة..." class="w-full pr-10 pl-4 py-2 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+            </div>
+          </div>
+
+          <!-- أزرار تصفية حسب العضلة -->
+          <div id="muscle-filter-pills" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+
+          <!-- عرض الجدول على الشاشات الكبيرة -->
+          <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-right border-collapse">
+              <thead>
+                <tr class="border-b border-borderDark text-xs font-bold text-slate-400">
+                  <th class="py-3 px-3">التاريخ</th>
+                  <th class="py-3 px-3">التمرين</th>
+                  <th class="py-3 px-3">العضلة</th>
+                  <th class="py-3 px-3">الوزن</th>
+                  <th class="py-3 px-3">العدات × المجموعات</th>
+                  <th class="py-3 px-3">الحجم التدريبي</th>
+                  <th class="py-3 px-3">ملاحظات</th>
+                  <th class="py-3 px-3 text-center">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="workout-table-body" class="divide-y divide-borderDark/60 text-sm"></tbody>
+            </table>
+          </div>
+
+          <!-- عرض الكروت على الموبايل -->
+          <div id="workout-mobile-list" class="md:hidden space-y-3"></div>
+
+          <!-- حالة عدم وجود تمارين -->
+          <div id="workout-empty-history" class="hidden text-center py-10 space-y-2 text-slate-500">
+            <i data-lucide="clipboard-list" class="w-10 h-10 mx-auto opacity-40"></i>
+            <p class="text-sm font-bold text-slate-300">لا توجد تمارين مطابقة للبحث</p>
+            <p class="text-xs">ابدأ بتسجيل تمرينك اليوم من النموذج بالأعلى.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- الفوتر -->
+  <footer class="border-t border-borderDark bg-[#090c10] py-6 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div class="flex items-center gap-2">
+        <span class="font-black text-slate-300 ltr-num"> GYM</span>
+        <span>•</span>
+        <span>© 2026 جميع الحقوق محفوظة</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <button type="button" onclick="switchTab('coaches')" class="hover:text-amber-400 transition">الكباتن</button>
+        <button type="button" onclick="switchTab('pricing')" class="hover:text-amber-400 transition">الأسعار</button>
+        <button type="button" onclick="switchTab('tracker')" class="hover:text-amber-400 transition">سجل الأوزان</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================== -->
+  <!-- النوافذ المنبثقة (MODALS)                             -->
+  <!-- ===================================================== -->
+
+  <!-- نافذة تسجيل الدخول / إنشاء حساب -->
+  <div id="auth-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="card-elevated rounded-3xl w-full max-w-md p-6 relative animate-slide-in space-y-5">
+      <button type="button" onclick="closeModal('auth-modal')" class="absolute left-4 top-4 w-8 h-8 rounded-full bg-obsidian hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <div class="text-center space-y-1.5 pt-1">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center text-obsidian shadow-lg shadow-amber-500/20">
+          <i data-lucide="user-circle-2" class="w-6 h-6"></i>
+        </div>
+        <h3 id="auth-modal-title" class="text-xl font-black text-white">تسجيل الدخول</h3>
+        <p class="text-xs text-slate-400">سجل بحسابك لحفظ أوزانك أو تفعيل لوحة مالك الجيم</p>
+      </div>
+
+      <div class="bg-obsidian p-1 rounded-2xl border border-borderDark flex gap-1">
+        <button id="modal-tab-login" type="button" onclick="setModalAuthMode('login')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-amber-500 text-obsidian transition">تسجيل الدخول</button>
+        <button id="modal-tab-register" type="button" onclick="setModalAuthMode('register')" class="flex-1 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition">إنشاء حساب جديد</button>
+      </div>
+
+      <form id="modal-auth-form" onsubmit="handleModalAuthSubmit(event)" class="space-y-3.5">
+        <div id="modal-name-group" class="hidden space-y-1">
+          <label class="text-xs font-bold text-slate-300">الاسم الكامل</label>
+          <input id="modal-auth-name" type="text" placeholder="الاسم كما سيظهر في الحساب" class="w-full px-4 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+        </div>
+        <div class="space-y-1">
+          <label id="modal-auth-email-label" class="text-xs font-bold text-slate-300">البريد الإلكتروني أو اسم المستخدم</label>
+          <input id="modal-auth-email" type="text" dir="ltr" required placeholder="name@example.com" class="w-full px-4 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-slate-300">كلمة المرور</label>
+          <input id="modal-auth-password" type="password" dir="ltr" required placeholder="••••••" class="w-full px-4 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white placeholder-slate-500" />
+        </div>
+        <button id="modal-auth-submit" type="submit" class="w-full py-3 rounded-xl bg-gradient-to-l from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-obsidian font-extrabold text-sm shadow-lg shadow-amber-500/20 transition">
+          تسجيل الدخول
+        </button>
+      </form>
+
+      <div class="pt-3 border-t border-borderDark text-center">
+        <button type="button" onclick="closeModal('auth-modal'); openOwnerCodeModal();" class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition">
+          <i data-lucide="shield" class="w-3.5 h-3.5"></i>
+          <span>دخول مالك الجيم (لوحة المالك)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة تفعيل وضع مالك الجيم -->
+  <div id="owner-code-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="card-elevated rounded-3xl w-full max-w-md p-6 relative animate-slide-in space-y-5">
+      <button type="button" onclick="closeModal('owner-code-modal')" class="absolute left-4 top-4 w-8 h-8 rounded-full bg-obsidian hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center">
+          <i data-lucide="key-round" class="w-6 h-6"></i>
+        </div>
+        <h3 class="text-xl font-black text-white">تفعيل وضع مالك الجيم</h3>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          أدخل كود المالك لتفعيل صلاحية تعديل صورة الأسعار وإدارة بيانات الكباتن مباشرة على الموقع.
+        </p>
+      </div>
+
+      <form onsubmit="handleOwnerCodeSubmit(event)" class="space-y-4">
+        <div class="space-y-1.5">
+          <label class="text-xs font-bold text-slate-300">كود دخول المالك</label>
+          <input id="owner-code-input" type="text" dir="ltr" required placeholder="******" class="w-full px-4 py-3 text-center tracking-widest font-black rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-amber-400" />
+        </div>
+        <div class="text-[11px] text-slate-400 bg-obsidian/80 border border-borderDark rounded-xl p-3 text-center">
+        <div class="flex gap-2">
+          <button type="submit" class="flex-1 py-3 rounded-xl bg-gradient-to-l from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-obsidian font-extrabold text-sm transition">
+            تفعيل وضع المالك
+          </button>
+          <button id="btn-disable-owner" type="button" onclick="disableOwnerMode()" class="hidden px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition">
+            العودة كلاعب
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة الملف الكامل للكابتن -->
+  <div id="coach-detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="card-elevated rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto relative animate-slide-in">
+      <button type="button" onclick="closeModal('coach-detail-modal')" class="sticky top-4 left-4 float-left ml-4 mt-4 z-10 w-9 h-9 rounded-full bg-obsidian/90 border border-slate-700 hover:bg-slate-800 flex items-center justify-center text-white transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <div id="coach-detail-content" class="p-6 space-y-6"></div>
+    </div>
+  </div>
+
+  <!-- نافذة إضافة / تعديل كابتن (للمالك فقط) -->
+</div>
+  <div id="coach-form-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="card-elevated rounded-3xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 relative animate-slide-in space-y-4">
+      <button type="button" onclick="closeModal('coach-form-modal')" class="absolute left-4 top-4 w-8 h-8 rounded-full bg-obsidian hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <h3 id="coach-form-title" class="text-xl font-black text-white">إضافة كابتن جديد</h3>
+      <form id="coach-form" onsubmit="handleCoachFormSubmit(event)" class="space-y-3.5">
+        <input id="c-id" type="hidden" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">اسم الكابتن</label>
+            <input id="c-name" required type="text" placeholder="مثال: كابتن كريم المنشاوي" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">التخصص</label>
+            <input id="c-specialty" required type="text" placeholder="مدرب كمال أجسام" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">سنوات الخبرة</label>
+            <input id="c-experience" required type="number" min="1" value="5" dir="ltr" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">مواعيد التواجد</label>
+            <input id="c-schedule" type="text" placeholder="يومياً من 4 م إلى 10 م" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white" />
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-slate-300">نبذة عن الكابتن</label>
+          <textarea id="c-bio" required rows="3" placeholder="نبذة مختصرة عن خبرة الكابتن وأسلوبه التدريبي..." class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white"></textarea>
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-slate-300">الشهادات (افصل بينها بفاصلة ,)</label>
+          <input id="c-certs" required type="text" placeholder="ISSA CPT, NASM PES, بطولة الجمهورية" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white" />
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-slate-300">رابط الصورة أو رفع صورة من الجهاز</label>
+          <input id="c-photo-url" type="url" dir="ltr" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-500 focus:outline-none text-sm text-white mb-2" />
+          <input id="c-photo-file" type="file" accept="image/*" class="text-xs text-slate-400 file:ml-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-500/20 file:text-amber-400 hover:file:bg-amber-500/30" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-l from-amber-500 to-orange-500 text-obsidian font-extrabold text-sm transition">
+          حفظ بيانات الكابتن
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة تعديل تمرين -->
+  <div id="edit-workout-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="card-elevated rounded-3xl w-full max-w-md p-6 relative animate-slide-in space-y-4">
+      <button type="button" onclick="closeModal('edit-workout-modal')" class="absolute left-4 top-4 w-8 h-8 rounded-full bg-obsidian hover:bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+      <h3 class="text-xl font-black text-white">تعديل التمرين</h3>
+      <form onsubmit="handleEditWorkoutSubmit(event)" class="space-y-3.5">
+        <input id="ew-id" type="hidden" />
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">التاريخ</label>
+            <input id="ew-date" type="date" dir="ltr" required class="w-full px-3 py-2.5 rounded-xl bg-obsidian border border-borderDark text-sm text-white" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">العضلة</label>
+            <select id="ew-muscle" required class="w-full px-3 py-2.5 rounded-xl bg-obsidian border border-borderDark text-sm text-white">
+              <option value="صدر">صدر</option>
+              <option value="ظهر">ظهر</option>
+              <option value="أرجل">أرجل</option>
+              <option value="أكتاف">أكتاف</option>
+              <option value="ذراع">ذراع</option>
+              <option value="بطن">بطن</option>
+              <option value="أخرى">أخرى</option>
+            </select>
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-slate-300">اسم التمرين</label>
+          <input id="ew-exercise" type="text" required class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark text-sm text-white" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">الوزن (كجم)</label>
+            <input id="ew-weight" type="number" step="0.5" min="0" required dir="ltr" class="w-full px-2 py-2.5 rounded-xl bg-obsidian border border-borderDark text-center text-sm font-black text-amber-400" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">العدات</label>
+            <input id="ew-reps" type="number" min="1" required dir="ltr" class="w-full px-2 py-2.5 rounded-xl bg-obsidian border border-borderDark text-center text-sm font-black text-white" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-300">المجموعات</label>
+            <input id="ew-sets" type="number" min="1" required dir="ltr" class="w-full px-2 py-2.5 rounded-xl bg-obsidian border border-borderDark text-center text-sm font-black text-white" />
+          </div>
+        </div>
+        <div class="space-y-1">
+          <label class="text-xs font-bold text-slate-300">ملاحظات</label>
+          <input id="ew-notes" type="text" class="w-full px-3.5 py-2.5 rounded-xl bg-obsidian border border-borderDark text-sm text-white" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-l from-amber-500 to-orange-500 text-obsidian font-extrabold text-sm transition">
+          حفظ التعديلات
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- نافذة تكبير صورة الأسعار (Lightbox) -->
+  <div id="lightbox-modal" onclick="closeModal('lightbox-modal')" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/92 backdrop-blur-sm cursor-zoom-out">
+    <button type="button" onclick="closeModal('lightbox-modal')" class="fixed top-5 left-5 w-10 h-10 rounded-full bg-card border border-borderDark text-white flex items-center justify-center hover:border-amber-400 transition">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+    <img id="lightbox-img" src="" alt="تكبير صورة الأسعار" onclick="event.stopPropagation()" class="max-w-full max-h-[90vh] object-contain rounded-2xl shadow-2xl border border-borderDark cursor-default" />
+  </div>
+
+  <!-- نافذة تأكيد الحذف -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="card-elevated rounded-3xl w-full max-w-sm p-6 text-center space-y-4 animate-slide-in">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-red-500/15 text-red-400 flex items-center justify-center">
+        <i data-lucide="trash-2" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-black text-white">تأكيد الحذف</h3>
+      <p id="confirm-modal-text" class="text-sm text-slate-400">هل أنت متأكد من حذف هذا العنصر؟ لا يمكن التراجع عن هذا الإجراء.</p>
+      <div class="flex gap-2">
+        <button id="confirm-modal-yes" type="button" class="flex-1 py-2.5 rounded-xl bg-red-500 hover:bg-red-400 text-white font-bold text-sm transition">نعم، احذف</button>
+        <button type="button" onclick="closeModal('confirm-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm transition">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- منطق التطبيق والربط الكامل بـ Django API              -->
+  <!-- ===================================================== -->
+  <script>
+    // =====================================================
+    // الحالة العامة للتطبيق (Global State)
+    // =====================================================
+    let activeTab = 'coaches';
+    let currentUser = null;
+    let isOwner = false;
+    let coaches = [];
+    let workouts = [];
+    let selectedMuscleFilter = 'الكل';
+    let modalAuthMode = 'login';
+    let inlineAuthMode = 'login';
+    let pendingPriceMode = 'file';
+    let pendingPriceFile = null;
+    let pendingPriceUrl = '';
+    let progressChartInstance = null;
+    let defaultPricingDataUrl = '';
+    let confirmCallback = null;
+    let latestCsrfToken = '';
+
+    // =====================================================
+    // أدوات CSRF والاتصال بسيرفر Django
+    // =====================================================
+    function getCookie(name) {
+      const value = `; ${document.cookie}`;
+      const parts = value.split(`; ${name}=`);
+      if (parts.length === 2) {
+        return decodeURIComponent(parts.pop().split(';').shift());
+      }
+      return '';
+    }
+
+    function getCsrfToken() {
+      // نقرأ التوكن من الكوكي أولاً لأن جانجو يجدده بعد تسجيل الدخول والخروج
+      const cookieToken = getCookie('csrftoken');
+      if (cookieToken) return cookieToken;
+      if (latestCsrfToken) return latestCsrfToken;
+      return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    }
+
+    async function apiFetch(url, options = {}) {
+      const method = (options.method || 'GET').toUpperCase();
+      const headers = { ...(options.headers || {}) };
+      const fetchOpts = {
+        method,
+        credentials: 'same-origin',
+        headers,
+      };
+
+      if (method !== 'GET' && method !== 'HEAD') {
+        headers['X-CSRFToken'] = getCsrfToken();
+      }
+
+      if (options.body instanceof FormData) {
+        fetchOpts.body = options.body;
+      } else if (options.body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        fetchOpts.body = JSON.stringify(options.body);
+      }
+
+      const response = await fetch(url, fetchOpts);
+      let data = {};
+      try {
+        data = await response.json();
+      } catch {
+        data = {};
+      }
+
+      if (data?.csrfToken) {
+        latestCsrfToken = data.csrfToken;
+      }
+
+      if (!response.ok) {
+        const message = data?.error || `حدث خطأ في الاتصال بالسيرفر (${response.status})`;
+        const err = new Error(message);
+        err.status = response.status;
+        throw err;
+      }
+      return data;
+    }
+
+    // =====================================================
+    // دوال مساعدة للواجهة (UI Helpers)
+    // =====================================================
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors =
+        type === 'error'
+          ? 'bg-red-950/95 border-red-500/50 text-red-100'
+          : type === 'info'
+          ? 'bg-slate-900/95 border-sky-500/50 text-sky-100'
+          : 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100';
+      const icon = type === 'error' ? 'alert-circle' : type === 'info' ? 'info' : 'check-circle-2';
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-2xl text-sm font-bold animate-slide-in ${colors}`;
+      toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      if (window.lucide) lucide.createIcons();
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3400);
+    }
+
+    function openModal(id) {
+      document.getElementById(id)?.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id)?.classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    function openConfirmModal(text, onYes) {
+      document.getElementById('confirm-modal-text').textContent = text;
+      confirmCallback = onYes;
+      openModal('confirm-modal');
+    }
+
+    document.getElementById('confirm-modal-yes').addEventListener('click', async () => {
+      closeModal('confirm-modal');
+      if (confirmCallback) {
+        const fn = confirmCallback;
+        confirmCallback = null;
+        await fn();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        ['confirm-modal', 'lightbox-modal', 'edit-workout-modal', 'coach-form-modal', 'coach-detail-modal', 'owner-code-modal', 'auth-modal'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains('hidden')) closeModal(id);
+        });
+      }
+    });
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-section').forEach((s) => s.classList.add('hidden'));
+      document.getElementById(`section-${tab}`)?.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        if (btn.dataset.tab === tab) {
+          btn.classList.add('tab-active');
+        } else {
+          btn.classList.remove('tab-active');
+        }
+      });
+
+      if (tab === 'tracker' && progressChartInstance) {
+        setTimeout(() => progressChartInstance.resize(), 100);
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function escapeHtml(str = '') {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function initialsFallbackSvg(name) {
+      const parts = (name || 'OS').trim().split(' ');
+      const initials = (parts[0]?.[0] || '') + (parts[1]?.[0] || '');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#1e293b"/>
+            <stop offset="100%" stop-color="#0b0e13"/>
+          </linearGradient>
+        </defs>
+        <rect width="600" height="600" fill="url(#g)"/>
+        <circle cx="300" cy="240" r="110" fill="#f59e0b" fill-opacity="0.15" stroke="#f59e0b" stroke-width="3"/>
+        <text x="50%" y="43%" text-anchor="middle" dominant-baseline="middle" fill="#fbbf24" font-family="Cairo, sans-serif" font-size="92" font-weight="900">${escapeHtml(initials || 'OS')}</text>
+        <text x="50%" y="72%" text-anchor="middle" fill="#94a3b8" font-family="Cairo, sans-serif" font-size="30" font-weight="700">GYM COACH</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg).replace(/'/g, '%27');
+    }
+
+    function sortWorkouts() {
+      workouts.sort(
+        (a, b) =>
+          (b.date || '').localeCompare(a.date || '') ||
+          (b.createdAt || '').localeCompare(a.createdAt || '') ||
+          Number(b.id) - Number(a.id)
+      );
+    }
+
+    // =====================================================
+    // توليد تصميم الأسعار الافتراضي (عالي الدقة عبر Canvas)
+    // =====================================================
+    function generateDefaultPricingPoster() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1080;
+      canvas.height = 1280;
+      const ctx = canvas.getContext('2d');
+
+      const bg = ctx.createLinearGradient(0, 0, 1080, 1280);
+      bg.addColorStop(0, '#0f141e');
+      bg.addColorStop(0.5, '#0b0e13');
+      bg.addColorStop(1, '#141923');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 1080, 1280);
+
+      const glow = ctx.createRadialGradient(900, 120, 40, 900, 120, 420);
+      glow.addColorStop(0, 'rgba(245, 158, 11, 0.28)');
+      glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 1080, 560);
+
+      // الإطار الخارجي
+      ctx.beginPath();
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+      ctx.lineWidth = 4;
+      ctx.roundRect(36, 36, 1008, 1208, 36);
+      ctx.stroke();
+
+      // شارة اسم الجيم
+      ctx.beginPath();
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+      ctx.roundRect(390, 88, 300, 52, 26);
+      ctx.fill();
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 26px Cairo, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('GYM', 540, 123);
+
+      // العنوان الرئيسي
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 64px Cairo, sans-serif';
+      ctx.fillText('أسعار اشتراكات الجيم', 540, 222);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 26px Cairo, sans-serif';
+      ctx.fillText('باقات مرنة تشمل أحدث الأجهزة • الكارديو • الخزائن اليومية', 540, 272);
+
+      // خط فاصل متدرج
+      const lineGrad = ctx.createLinearGradient(140, 0, 940, 0);
+      lineGrad.addColorStop(0, 'rgba(245,158,11,0)');
+      lineGrad.addColorStop(0.5, '#f59e0b');
+      lineGrad.addColorStop(1, 'rgba(245,158,11,0)');
+      ctx.fillStyle = lineGrad;
+      ctx.fillRect(140, 312, 800, 4);
+
+      const plans = [
+        { title: 'اشتراك شهر واحد', desc: 'دخول مفتوح يومياً + متابعة الكابتن بالصالة', price: '500', unit: 'ج.م', highlight: false },
+        { title: 'اشتراك 3 شهور', desc: 'الأكثر اختياراً • يشمل قياس InBody مجاني', price: '1,350', unit: 'ج.م', highlight: true, badge: 'وفر 150 ج.م' },
+        { title: 'اشتراك 6 شهور', desc: 'دخول مفتوح + جدول تدريبي مخصص', price: '2,400', unit: 'ج.م', highlight: false },
+        { title: 'اشتراك سنوي (VIP)', desc: 'دخول مفتوح + 2 قياس InBody + تجميد 30 يوم', price: '4,200', unit: 'ج.م', highlight: true, badge: 'أفضل قيمة' },
+        { title: 'تدريب خاص (PT) — 12 حصة', desc: 'متابعة فردية مع كابتن معتمد + نظام غذائي', price: '1,500', unit: 'ج.م', highlight: false },
+      ];
+
+      let y = 365;
+      plans.forEach((p) => {
+        ctx.fillStyle = p.highlight ? 'rgba(245, 158, 11, 0.12)' : '#141923';
+        ctx.beginPath();
+        ctx.roundRect(96, y, 888, 128, 24);
+        ctx.fill();
+        ctx.strokeStyle = p.highlight ? '#f59e0b' : '#242c3b';
+        ctx.lineWidth = p.highlight ? 3 : 2;
+        ctx.stroke();
+
+        ctx.fillStyle = p.highlight ? '#f59e0b' : '#1e2636';
+        ctx.beginPath();
+        ctx.roundRect(126, y + 26, 220, 76, 18);
+        ctx.fill();
+
+        ctx.fillStyle = p.highlight ? '#0b0e13' : '#fbbf24';
+        ctx.font = '900 40px Cairo, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(p.price, 250, y + 76);
+
+        ctx.font = '700 22px Cairo, sans-serif';
+        ctx.fillText(p.unit, 165, y + 74);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '800 34px Cairo, sans-serif';
+        ctx.fillText(p.title, 948, y + 54);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 22px Cairo, sans-serif';
+        ctx.fillText(p.desc, 948, y + 96);
+
+        if (p.badge) {
+          ctx.fillStyle = '#10b981';
+          ctx.beginPath();
+          ctx.roundRect(410, y - 16, 156, 36, 18);
+          ctx.fill();
+          ctx.fillStyle = '#052e16';
+          ctx.font = '800 18px Cairo, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(p.badge, 488, y + 8);
+        }
+
+        y += 152;
+      });
+
+      ctx.fillStyle = '#141923';
+      ctx.beginPath();
+      ctx.roundRect(96, 1138, 888, 72, 18);
+      ctx.fill();
+      ctx.strokeStyle = '#242c3b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 22px Cairo, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('مواعيد العمل: يومياً من 8 صباحاً حتى 12 منتصف الليل  •  خدمة العملاء: 01000000000', 540, 1182);
+
+      return canvas.toDataURL('image/png');
+    }
+
+    // =====================================================
+    // إدارة الحسابات وصلاحية المالك
+    // =====================================================
+    function renderAuthUI() {
+      const headerAuth = document.getElementById('header-auth-area');
+      const ownerBanner = document.getElementById('owner-mode-banner');
+      const ownerPricingPanel = document.getElementById('owner-pricing-panel');
+      const ownerCtaFooter = document.getElementById('owner-cta-footer');
+      const btnAddCoach = document.getElementById('btn-add-coach');
+      const btnDisableOwner = document.getElementById('btn-disable-owner');
+
+      const trackerGuest = document.getElementById('tracker-guest-view');
+      const trackerMember = document.getElementById('tracker-member-view');
+
+      if (!currentUser) {
+        headerAuth.innerHTML = `
+          <button type="button" onclick="openModal('auth-modal')" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-l from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-obsidian font-extrabold text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition whitespace-nowrap">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            <span>تسجيل الدخول</span>
+          </button>
+        `;
+        ownerBanner.classList.add('hidden');
+        ownerPricingPanel.classList.add('hidden');
+        ownerCtaFooter.classList.remove('hidden');
+        btnAddCoach.classList.add('hidden');
+        btnAddCoach.classList.remove('inline-flex');
+        btnDisableOwner.classList.add('hidden');
+
+        trackerGuest.classList.remove('hidden');
+        trackerMember.classList.add('hidden');
+      } else {
+        const displayName = currentUser.name || currentUser.username || currentUser.email?.split('@')[0] || 'لاعب';
+        const roleBadge = isOwner
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-obsidian">مالك الجيم</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">لاعب</span>`;
+
+        headerAuth.innerHTML = `
+          <div class="flex items-center gap-2 bg-card border border-borderDark rounded-2xl px-2.5 sm:px-3 py-1.5">
+            <div class="text-right leading-tight hidden sm:block">
+              <div class="text-xs font-extrabold text-white max-w-[120px] truncate">${escapeHtml(displayName)}</div>
+              <div class="mt-0.5">${roleBadge}</div>
+            </div>
+            <div class="sm:hidden">${roleBadge}</div>
+            <button type="button" onclick="handleLogout()" title="تسجيل الخروج" class="p-1.5 rounded-xl bg-obsidian hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
+          </div>
+        `;
+
+        if (isOwner) {
+          ownerBanner.classList.remove('hidden');
+          ownerPricingPanel.classList.remove('hidden');
+          ownerCtaFooter.classList.add('hidden');
+          btnAddCoach.classList.remove('hidden');
+          btnAddCoach.classList.add('inline-flex');
+          btnDisableOwner.classList.remove('hidden');
+        } else {
+          ownerBanner.classList.add('hidden');
+          ownerPricingPanel.classList.add('hidden');
+          ownerCtaFooter.classList.remove('hidden');
+          btnAddCoach.classList.add('hidden');
+          btnAddCoach.classList.remove('inline-flex');
+          btnDisableOwner.classList.add('hidden');
+        }
+
+        document.getElementById('tracker-player-name').textContent = `— أهلاً يا ${displayName}`;
+        trackerGuest.classList.add('hidden');
+        trackerMember.classList.remove('hidden');
+      }
+
+      renderCoachesGrid();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function applyUserSession(user, userWorkouts = []) {
+      currentUser = user || null;
+      isOwner = Boolean(user && user.isOwner);
+      workouts = Array.isArray(userWorkouts) ? userWorkouts : [];
+      selectedMuscleFilter = 'الكل';
+      sortWorkouts();
+      renderAuthUI();
+      if (currentUser) {
+        updateKPIs();
+        renderMuscleFilterPills();
+        renderWorkoutHistory();
+        populateChartExercises();
+        renderProgressChart();
+      } else if (progressChartInstance) {
+        progressChartInstance.destroy();
+        progressChartInstance = null;
+      }
+    }
+
+    function setModalAuthMode(mode) {
+      modalAuthMode = mode;
+      const loginBtn = document.getElementById('modal-tab-login');
+      const regBtn = document.getElementById('modal-tab-register');
+      const nameGrp = document.getElementById('modal-name-group');
+      const emailInput = document.getElementById('modal-auth-email');
+      const emailLabel = document.getElementById('modal-auth-email-label');
+      const passwordInput = document.getElementById('modal-auth-password');
+      const submitBtn = document.getElementById('modal-auth-submit');
+      const title = document.getElementById('auth-modal-title');
+
+      if (mode === 'login') {
+        loginBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-amber-500 text-obsidian transition';
+        regBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition';
+        nameGrp.classList.add('hidden');
+        emailInput.type = 'text';
+        emailLabel.textContent = 'البريد الإلكتروني أو اسم المستخدم';
+        passwordInput.removeAttribute('minlength');
+        submitBtn.textContent = 'تسجيل الدخول';
+        title.textContent = 'تسجيل الدخول';
+      } else {
+        regBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-amber-500 text-obsidian transition';
+        loginBtn.className = 'flex-1 py-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition';
+        nameGrp.classList.remove('hidden');
+        emailInput.type = 'email';
+        emailLabel.textContent = 'البريد الإلكتروني';
+        passwordInput.setAttribute('minlength', '6');
+        submitBtn.textContent = 'إنشاء حساب جديد';
+        title.textContent = 'إنشاء حساب جديد';
+      }
+    }
+
+    function setInlineAuthMode(mode) {
+      inlineAuthMode = mode;
+      const loginBtn = document.getElementById('inline-tab-login');
+      const regBtn = document.getElementById('inline-tab-register');
+      const nameGrp = document.getElementById('inline-name-group');
+      const emailInput = document.getElementById('inline-auth-email');
+      const emailLabel = document.getElementById('inline-auth-email-label');
+      const passwordInput = document.getElementById('inline-auth-password');
+      const submitBtn = document.getElementById('inline-auth-submit');
+
+      if (mode === 'login') {
+        loginBtn.className = 'flex-1 py-2.5 rounded-xl text-sm font-bold bg-amber-500 text-obsidian transition';
+        regBtn.className = 'flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-300 hover:text-white transition';
+        nameGrp.classList.add('hidden');
+        emailInput.type = 'text';
+        emailLabel.textContent = 'البريد الإلكتروني أو اسم المستخدم';
+        passwordInput.removeAttribute('minlength');
+        submitBtn.textContent = 'تسجيل الدخول';
+      } else {
+        regBtn.className = 'flex-1 py-2.5 rounded-xl text-sm font-bold bg-amber-500 text-obsidian transition';
+        loginBtn.className = 'flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-300 hover:text-white transition';
+        nameGrp.classList.remove('hidden');
+        emailInput.type = 'email';
+        emailLabel.textContent = 'البريد الإلكتروني';
+        passwordInput.setAttribute('minlength', '6');
+        submitBtn.textContent = 'إنشاء حساب جديد';
+      }
+    }
+
+    async function performAuth(mode, name, email, password) {
+      const endpoint = mode === 'register' ? '/api/auth/register/' : '/api/auth/login/';
+      const data = await apiFetch(endpoint, {
+        method: 'POST',
+        body: { name, email, password },
+      });
+      applyUserSession(data.user, data.workouts || []);
+      showToast(
+        mode === 'register'
+          ? 'تم إنشاء حسابك بنجاح! أهلاً بيك في  GYM 💪'
+          : 'تم تسجيل الدخول بنجاح!'
+      );
+    }
+
+    async function handleModalAuthSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('modal-auth-name').value.trim();
+      const email = document.getElementById('modal-auth-email').value.trim();
+      const password = document.getElementById('modal-auth-password').value;
+      try {
+        await performAuth(modalAuthMode, name, email, password);
+        closeModal('auth-modal');
+        e.target.reset();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function handleInlineAuthSubmit(e) {
+      e.preventDefault();
+      const name = document.getElementById('inline-auth-name').value.trim();
+      const email = document.getElementById('inline-auth-email').value.trim();
+      const password = document.getElementById('inline-auth-password').value;
+      try {
+        await performAuth(inlineAuthMode, name, email, password);
+        e.target.reset();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function handleLogout() {
+      try {
+        await apiFetch('/api/auth/logout/', { method: 'POST' });
+        applyUserSession(null, []);
+        showToast('تم تسجيل الخروج بنجاح', 'info');
+      } catch (err) {
+        showToast(err.message || 'تعذر تسجيل الخروج', 'error');
+      }
+    }
+
+    function openOwnerAccessFlow() {
+      if (!currentUser) {
+        showToast('يرجى تسجيل الدخول بحسابك أولاً لتفعيل وضع المالك', 'info');
+        openModal('auth-modal');
+        return;
+      }
+      openModal('owner-code-modal');
+    }
+
+    function openOwnerCodeModal() {
+      if (!currentUser) {
+        showToast('يرجى تسجيل الدخول بحسابك أولاً لتفعيل وضع المالك', 'info');
+        openModal('auth-modal');
+        return;
+      }
+      openModal('owner-code-modal');
+    }
+
+    async function handleOwnerCodeSubmit(e) {
+      e.preventDefault();
+      if (!currentUser) {
+        showToast('سجل الدخول أولاً بحسابك', 'error');
+        return;
+      }
+      const code = document.getElementById('owner-code-input').value.trim().toUpperCase();
+      try {
+        const data = await apiFetch('/api/owner/verify/', {
+          method: 'POST',
+          body: { code },
+        });
+        currentUser = data.user;
+        isOwner = Boolean(data.user?.isOwner);
+        renderAuthUI();
+        closeModal('owner-code-modal');
+        document.getElementById('owner-code-input').value = '';
+        showToast('تم تفعيل وضع مالك الجيم بنجاح! يمكنك الآن تعديل صورة الأسعار والكباتن.');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function disableOwnerMode() {
+      if (!currentUser) return;
+      try {
+        const data = await apiFetch('/api/owner/disable/', { method: 'POST' });
+        currentUser = data.user;
+        isOwner = Boolean(data.user?.isOwner);
+        renderAuthUI();
+        closeModal('owner-code-modal');
+        showToast('تم الرجوع إلى وضع اللاعب العادي', 'info');
+      } catch (err) {
+        showToast(err.message || 'تعذر تغيير الوضع حالياً', 'error');
+      }
+    }
+
+    // =====================================================
+    // التبويب الأول: الكباتن
+    // =====================================================
+    function renderCoachesGrid() {
+      const grid = document.getElementById('coaches-grid');
+      const loading = document.getElementById('coaches-loading');
+      const countBadge = document.getElementById('coaches-count-badge');
+      const expBadge = document.getElementById('coaches-exp-badge');
+
+      loading.classList.add('hidden');
+      grid.classList.remove('hidden');
+      countBadge.textContent = coaches.length;
+
+      // حساب مجموع سنوات الخبرة ديناميكياً
+      const totalExp = coaches.reduce((sum, c) => sum + (Number(c.experienceYears) || 0), 0);
+      expBadge.textContent = totalExp > 0 ? `+${totalExp}` : '0';
+
+      if (coaches.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full card-elevated rounded-3xl p-10 text-center space-y-2 text-slate-400">
+            <i data-lucide="users" class="w-10 h-10 mx-auto opacity-40 text-amber-400"></i>
+            <p class="text-base font-bold text-white">لا يوجد كباتن مضافين حالياً</p>
+            <p class="text-xs">يمكن لمالك الجيم إضافة كباتن جدد من زر "إضافة كابتن جديد".</p>
+          </div>
+        `;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      grid.innerHTML = coaches
+        .map((c) => {
+          const fallback = initialsFallbackSvg(c.name);
+          const certsHtml = (c.certs || [])
+            .slice(0, 3)
+            .map(
+              (cert) =>
+                `<span class="inline-block text-[11px] font-bold px-2.5 py-1 rounded-lg bg-obsidian border border-borderDark text-slate-300">${escapeHtml(cert)}</span>`
+            )
+            .join('');
+
+          const ownerActions = isOwner
+            ? `
+              <div class="flex items-center gap-1.5 pt-2 border-t border-borderDark">
+                <button type="button" onclick="openCoachFormModal('${c.id}')" class="flex-1 flex items-center justify-center gap-1 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 text-xs font-bold transition">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i> تعديل
+                </button>
+                <button type="button" onclick="confirmDeleteCoach('${c.id}')" class="flex-1 flex items-center justify-center gap-1 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-400 text-xs font-bold transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> حذف
+                </button>
+              </div>
+            `
+            : '';
+
+          return `
+            <article class="card-elevated rounded-3xl overflow-hidden flex flex-col group">
+              <div class="relative h-72 overflow-hidden bg-obsidian">
+                <img
+                  src="${escapeHtml(c.photoUrl || fallback)}"
+                  alt="${escapeHtml(c.name)}"
+                  onerror="this.onerror=null; this.src='${fallback}';"
+                  class="w-full h-full object-cover object-top transition duration-500 group-hover:scale-105"
+                />
+                <div class="absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent"></div>
+                <span class="absolute top-3 right-3 px-3 py-1 rounded-full bg-obsidian/85 backdrop-blur border border-amber-500/40 text-amber-400 text-xs font-extrabold">
+                  ${escapeHtml(c.experienceYears || 1)} سنوات خبرة
+                </span>
+              </div>
+              <div class="p-5 flex-1 flex flex-col gap-3">
+                <div>
+                  <span class="text-xs font-bold text-amber-400">${escapeHtml(c.specialty)}</span>
+                  <h3 class="text-xl font-black text-white mt-0.5">${escapeHtml(c.name)}</h3>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-400 leading-relaxed line-clamp-3">${escapeHtml(c.bio)}</p>
+                <div class="flex flex-wrap gap-1.5 mt-auto pt-1">${certsHtml}</div>
+                <button type="button" onclick="openCoachDetail('${c.id}')" class="w-full mt-2 py-2.5 rounded-xl bg-obsidian hover:bg-amber-500 border border-borderDark hover:border-amber-500 text-slate-200 hover:text-obsidian text-xs sm:text-sm font-extrabold transition flex items-center justify-center gap-1.5">
+                  <span>عرض الملف الكامل</span>
+                  <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                </button>
+                ${ownerActions}
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openCoachDetail(id) {
+      const c = coaches.find((x) => String(x.id) === String(id));
+      if (!c) return;
+      const fallback = initialsFallbackSvg(c.name);
+      const certsList = (c.certs || [])
+        .map(
+          (cert) => `
+          <div class="flex items-center gap-2.5 p-3 rounded-xl bg-obsidian border border-borderDark">
+            <i data-lucide="badge-check" class="w-5 h-5 text-emerald-400 shrink-0"></i>
+            <span class="text-sm font-bold text-slate-200">${escapeHtml(cert)}</span>
+          </div>`
+        )
+        .join('');
+
+      document.getElementById('coach-detail-content').innerHTML = `
+        <div class="flex flex-col sm:flex-row gap-5 items-center sm:items-start">
+          <img src="${escapeHtml(c.photoUrl || fallback)}" onerror="this.onerror=null; this.src='${fallback}';" class="w-36 h-36 rounded-2xl object-cover object-top border-2 border-amber-500/40 shrink-0" />
+          <div class="space-y-2 text-center sm:text-right">
+            <span class="inline-block text-xs font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">${escapeHtml(c.specialty)}</span>
+            <h3 class="text-2xl font-black text-white">${escapeHtml(c.name)}</h3>
+            <div class="flex flex-wrap justify-center sm:justify-start gap-3 text-xs text-slate-400 pt-1">
+              <span class="flex items-center gap-1"><i data-lucide="award" class="w-4 h-4 text-amber-400"></i> ${escapeHtml(c.experienceYears)} سنوات خبرة</span>
+              <span class="flex items-center gap-1"><i data-lucide="clock" class="w-4 h-4 text-emerald-400"></i> ${escapeHtml(c.schedule || 'متواجد يومياً بالصالة')}</span>
+            </div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <h4 class="font-extrabold text-white text-sm">نبذة عن الكابتن</h4>
+          <p class="text-sm text-slate-300 leading-relaxed">${escapeHtml(c.bio)}</p>
+        </div>
+        <div class="space-y-2.5">
+          <h4 class="font-extrabold text-white text-sm">الشهادات والاعتمادات</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${certsList || '<p class="text-xs text-slate-400">لا توجد شهادات مسجلة</p>'}</div>
+        </div>
+      `;
+      openModal('coach-detail-modal');
+    }
+
+    function openCoachFormModal(id = null) {
+      if (!isOwner) return;
+      document.getElementById('coach-form').reset();
+      document.getElementById('c-id').value = id || '';
+      if (id) {
+        const c = coaches.find((x) => String(x.id) === String(id));
+        if (!c) return;
+        document.getElementById('coach-form-title').textContent = 'تعديل بيانات الكابتن';
+        document.getElementById('c-name').value = c.name || '';
+        document.getElementById('c-specialty').value = c.specialty || '';
+        document.getElementById('c-experience').value = c.experienceYears || 1;
+        document.getElementById('c-schedule').value = c.schedule || '';
+        document.getElementById('c-bio').value = c.bio || '';
+        document.getElementById('c-certs').value = (c.certs || []).join(', ');
+        // نملأ رابط الصورة الخارجي فقط حتى تبقى الصور المرفوعة في /media/ كما هي ما لم يتم استبدالها
+        document.getElementById('c-photo-url').value = c.externalPhotoUrl || '';
+      } else {
+        document.getElementById('coach-form-title').textContent = 'إضافة كابتن جديد';
+      }
+      openModal('coach-form-modal');
+    }
+
+    async function handleCoachFormSubmit(e) {
+      e.preventDefault();
+      if (!isOwner) return;
+      const id = document.getElementById('c-id').value;
+      const formData = new FormData();
+      formData.append('name', document.getElementById('c-name').value.trim());
+      formData.append('specialty', document.getElementById('c-specialty').value.trim());
+      formData.append('experience_years', document.getElementById('c-experience').value);
+      formData.append('schedule', document.getElementById('c-schedule').value.trim());
+      formData.append('bio', document.getElementById('c-bio').value.trim());
+      formData.append('certs', document.getElementById('c-certs').value.trim());
+
+      const photoUrl = document.getElementById('c-photo-url').value.trim();
+      const file = document.getElementById('c-photo-file').files[0];
+      if (file) {
+        formData.append('photo', file);
+      } else if (photoUrl) {
+        formData.append('photo_url', photoUrl);
+      }
+
+      try {
+        if (id) {
+          const data = await apiFetch(`/api/coaches/${id}/update/`, {
+            method: 'POST',
+            body: formData,
+          });
+          coaches = coaches.map((c) => (String(c.id) === String(id) ? data.coach : c));
+          showToast('تم تحديث بيانات الكابتن بنجاح');
+        } else {
+          const data = await apiFetch('/api/coaches/create/', {
+            method: 'POST',
+            body: formData,
+          });
+          coaches.push(data.coach);
+          showToast('تم إضافة الكابتن بنجاح');
+        }
+        renderCoachesGrid();
+        closeModal('coach-form-modal');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function confirmDeleteCoach(id) {
+      const c = coaches.find((x) => String(x.id) === String(id));
+      if (!c) return;
+      openConfirmModal(`هل أنت متأكد من حذف بيانات "${c.name}"؟`, async () => {
+        try {
+          await apiFetch(`/api/coaches/${id}/delete/`, { method: 'POST' });
+          coaches = coaches.filter((x) => String(x.id) !== String(id));
+          renderCoachesGrid();
+          showToast('تم حذف الكابتن بنجاح', 'info');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    // =====================================================
+    // التبويب الثاني: صورة الأسعار والاشتراكات
+    // =====================================================
+    function applyPricingDisplay(data) {
+      const imgUrl = data?.imageData || defaultPricingDataUrl;
+      document.getElementById('pricing-display-img').src = imgUrl;
+      document.getElementById('lightbox-img').src = imgUrl;
+      const caption = data?.caption || 'الأسعار شاملة استخدام جميع الأجهزة، الكارديو، والخزائن اليومية.';
+      document.getElementById('pricing-display-caption').textContent = caption;
+      document.getElementById('pricing-caption-input').value = caption;
+
+      const updatedEl = document.getElementById('pricing-updated-at');
+      if (data?.updatedAt) {
+        try {
+          updatedEl.textContent = new Date(data.updatedAt).toLocaleString('ar-EG', {
+            dateStyle: 'medium',
+            timeStyle: 'short',
+          });
+        } catch {
+          updatedEl.textContent = 'محدث مؤخراً';
+        }
+      } else {
+        updatedEl.textContent = 'التصميم الافتراضي';
+      }
+    }
+
+    function openLightbox() {
+      openModal('lightbox-modal');
+    }
+
+    function setPriceInputMode(mode) {
+      pendingPriceMode = mode;
+      const fileBtn = document.getElementById('price-mode-file-btn');
+      const urlBtn = document.getElementById('price-mode-url-btn');
+      const fileWrap = document.getElementById('price-file-input-wrap');
+      const urlWrap = document.getElementById('price-url-input-wrap');
+
+      if (mode === 'file') {
+        fileBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-obsidian transition';
+        urlBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition';
+        fileWrap.classList.remove('hidden');
+        urlWrap.classList.add('hidden');
+      } else {
+        urlBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold bg-amber-500 text-obsidian transition';
+        fileBtn.className = 'px-4 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white transition';
+        urlWrap.classList.remove('hidden');
+        fileWrap.classList.add('hidden');
+      }
+    }
+
+    function setPricingPreview(src) {
+      const img = document.getElementById('pricing-preview-img');
+      const ph = document.getElementById('pricing-preview-placeholder');
+      if (src) {
+        img.src = src;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+      }
+    }
+
+    function previewSelectedPricingFile(file) {
+      if (!file) return;
+      if (!file.type || !file.type.startsWith('image/')) {
+        showToast('يرجى اختيار ملف صورة صالح', 'error');
+        return;
+      }
+      pendingPriceFile = file;
+      pendingPriceUrl = '';
+      document.getElementById('pricing-url-input').value = '';
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        setPricingPreview(ev.target.result);
+        showToast('تم تجهيز الصورة ومعاينتها بنجاح', 'info');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('pricing-file-input').addEventListener('change', (e) => {
+      previewSelectedPricingFile(e.target.files?.[0]);
+    });
+
+    // دعم السحب والإفلات (Drag & Drop) لصورة الأسعار
+    const dropzone = document.getElementById('pricing-dropzone');
+    ['dragenter', 'dragover'].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dropzone-active');
+      });
+    });
+    ['dragleave', 'drop'].forEach((evt) => {
+      dropzone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dropzone-active');
+      });
+    });
+    dropzone.addEventListener('drop', (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file) previewSelectedPricingFile(file);
+    });
+
+    function handlePricingUrlPreview(val) {
+      const url = val.trim();
+      pendingPriceFile = null;
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        pendingPriceUrl = url;
+        setPricingPreview(url);
+      } else {
+        pendingPriceUrl = '';
+        setPricingPreview('');
+      }
+    }
+
+    async function savePricingImage() {
+      if (!isOwner) {
+        showToast('هذه الميزة متاحة لمالك الجيم فقط', 'error');
+        return;
+      }
+      const btn = document.getElementById('btn-save-pricing');
+      btn.disabled = true;
+
+      const formData = new FormData();
+      formData.append('caption', document.getElementById('pricing-caption-input').value.trim());
+      if (pendingPriceMode === 'file' && pendingPriceFile) {
+        formData.append('image', pendingPriceFile);
+      } else if (pendingPriceMode === 'url' && pendingPriceUrl) {
+        formData.append('image_url', pendingPriceUrl);
+      }
+
+      try {
+        const data = await apiFetch('/api/pricing/update/', {
+          method: 'POST',
+          body: formData,
+        });
+        applyPricingDisplay(data.pricing);
+        pendingPriceFile = null;
+        pendingPriceUrl = '';
+        document.getElementById('pricing-file-input').value = '';
+        document.getElementById('pricing-url-input').value = '';
+        setPricingPreview('');
+        showToast('تم نشر صورة الأسعار الجديدة بنجاح! تظهر الآن للجميع 🎉');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function restoreDefaultPricingPoster() {
+      if (!isOwner) return;
+      openConfirmModal('هل تريد استعادة تصميم الأسعار الافتراضي؟', async () => {
+        try {
+          const formData = new FormData();
+          formData.append('restore_default', '1');
+          const data = await apiFetch('/api/pricing/update/', {
+            method: 'POST',
+            body: formData,
+          });
+          applyPricingDisplay(data.pricing);
+          pendingPriceFile = null;
+          pendingPriceUrl = '';
+          document.getElementById('pricing-file-input').value = '';
+          document.getElementById('pricing-url-input').value = '';
+          setPricingPreview('');
+          showToast('تمت استعادة التصميم الافتراضي بنجاح');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    // =====================================================
+    // التبويب الثالث: سجل الأوزان والعدات الخاص بكل لاعب
+    // =====================================================
+    document.getElementById('w-date').value = new Date().toISOString().split('T')[0];
+
+    function stepInput(id, delta, min = 0) {
+      const el = document.getElementById(id);
+      const val = Math.max(min, Number((parseFloat(el.value || 0) + delta).toFixed(1)));
+      el.value = val;
+    }
+
+    function computeExercisePRs() {
+      const prs = {};
+      workouts.forEach((w) => {
+        const key = (w.exercise || '').trim();
+        const weight = Number(w.weight) || 0;
+        if (!prs[key] || weight > prs[key]) {
+          prs[key] = weight;
+        }
+      });
+      return prs;
+    }
+
+    function updateKPIs() {
+      document.getElementById('kpi-total-entries').textContent = workouts.length;
+      let maxW = 0;
+      let maxEx = 'لا يوجد بعد';
+      let totalVol = 0;
+      const exSet = new Set();
+
+      workouts.forEach((w) => {
+        const weight = Number(w.weight) || 0;
+        const reps = Number(w.reps) || 0;
+        const sets = Number(w.sets) || 1;
+        totalVol += weight * reps * sets;
+        if (w.exercise) exSet.add(w.exercise.trim());
+        if (weight > maxW) {
+          maxW = weight;
+          maxEx = w.exercise || '';
+        }
+      });
+
+      document.getElementById('kpi-max-weight').textContent = maxW;
+      document.getElementById('kpi-max-exercise').textContent = maxEx;
+      document.getElementById('kpi-total-volume').textContent = Math.round(totalVol).toLocaleString('en-US');
+      document.getElementById('kpi-unique-exercises').textContent = exSet.size;
+    }
+
+    async function handleWorkoutSubmit(e) {
+      e.preventDefault();
+      if (!currentUser) {
+        showToast('يرجى تسجيل الدخول أولاً', 'error');
+        return;
+      }
+      const payload = {
+        date: document.getElementById('w-date').value,
+        muscle: document.getElementById('w-muscle').value,
+        exercise: document.getElementById('w-exercise').value.trim(),
+        weight: Number(document.getElementById('w-weight').value) || 0,
+        reps: Number(document.getElementById('w-reps').value) || 1,
+        sets: Number(document.getElementById('w-sets').value) || 1,
+        notes: document.getElementById('w-notes').value.trim(),
+      };
+
+      const btn = document.getElementById('btn-submit-workout');
+      btn.disabled = true;
+      try {
+        const data = await apiFetch('/api/workouts/create/', {
+          method: 'POST',
+          body: payload,
+        });
+        workouts.unshift(data.workout);
+        sortWorkouts();
+        document.getElementById('w-notes').value = '';
+        updateKPIs();
+        renderMuscleFilterPills();
+        renderWorkoutHistory();
+        populateChartExercises();
+        renderProgressChart();
+
+        if (data.isNewPr) {
+          showToast(`عاش يا بطل! رقم قياسي جديد (PR) في ${data.workout.exercise}: ${data.workout.weight} كجم 🏆`);
+        } else {
+          showToast('تم تسجيل التمرين بنجاح 💪');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderMuscleFilterPills() {
+      const muscles = ['الكل', 'صدر', 'ظهر', 'أرجل', 'أكتاف', 'ذراع', 'بطن', 'أخرى'];
+      document.getElementById('muscle-filter-pills').innerHTML = muscles
+        .map((m) => {
+          const active = selectedMuscleFilter === m;
+          return `<button type="button" onclick="setMuscleFilter('${m}')" class="px-4 py-1.5 rounded-full text-xs font-bold border whitespace-nowrap transition ${
+            active
+              ? 'bg-amber-500 border-amber-500 text-obsidian'
+              : 'bg-obsidian border-borderDark text-slate-300 hover:border-amber-500/50'
+          }">${m}</button>`;
+        })
+        .join('');
+    }
+
+    function setMuscleFilter(muscle) {
+      selectedMuscleFilter = muscle;
+      renderMuscleFilterPills();
+      renderWorkoutHistory();
+    }
+
+    function renderWorkoutHistory() {
+      const query = (document.getElementById('workout-search')?.value || '').trim().toLowerCase();
+      const prs = computeExercisePRs();
+      const filtered = workouts.filter((w) => {
+        const matchMuscle = selectedMuscleFilter === 'الكل' || w.muscle === selectedMuscleFilter;
+        const matchQuery =
+          !query ||
+          (w.exercise || '').toLowerCase().includes(query) ||
+          (w.notes || '').toLowerCase().includes(query) ||
+          (w.muscle || '').toLowerCase().includes(query);
+        return matchMuscle && matchQuery;
+      });
+
+      const tbody = document.getElementById('workout-table-body');
+      const mobileList = document.getElementById('workout-mobile-list');
+      const emptyState = document.getElementById('workout-empty-history');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        mobileList.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+      emptyState.classList.add('hidden');
+
+      tbody.innerHTML = filtered
+        .map((w) => {
+          const vol = Math.round((Number(w.weight) || 0) * (Number(w.reps) || 0) * (Number(w.sets) || 1));
+          const isPr = Number(w.weight) > 0 && Number(w.weight) === prs[(w.exercise || '').trim()];
+          const prBadge = isPr
+            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 ltr-num">PR 🏆</span>`
+            : '';
+
+          return `
+            <tr class="hover:bg-obsidian/50 transition">
+              <td class="py-3 px-3 text-slate-400 text-xs ltr-num whitespace-nowrap">${escapeHtml(w.date)}</td>
+              <td class="py-3 px-3 font-bold text-white">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span>${escapeHtml(w.exercise)}</span>
+                  ${prBadge}
+                </div>
+              </td>
+              <td class="py-3 px-3">
+                <span class="px-2.5 py-1 rounded-lg bg-obsidian border border-borderDark text-xs font-bold text-amber-400">${escapeHtml(w.muscle)}</span>
+              </td>
+              <td class="py-3 px-3 font-black text-amber-400 whitespace-nowrap">${escapeHtml(w.weight)} كجم</td>
+              <td class="py-3 px-3 text-slate-200 font-bold ltr-num whitespace-nowrap">${escapeHtml(w.reps)} × ${escapeHtml(w.sets)}</td>
+              <td class="py-3 px-3 text-slate-300 text-xs ltr-num whitespace-nowrap">${vol.toLocaleString('en-US')} kg</td>
+              <td class="py-3 px-3 text-slate-400 text-xs max-w-[180px] truncate">${escapeHtml(w.notes || '—')}</td>
+              <td class="py-3 px-3">
+                <div class="flex items-center justify-center gap-1.5">
+                  <button type="button" onclick="openEditWorkout('${w.id}')" class="p-1.5 rounded-lg bg-obsidian hover:bg-amber-500/20 text-slate-400 hover:text-amber-400 transition" title="تعديل">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" onclick="confirmDeleteWorkout('${w.id}')" class="p-1.5 rounded-lg bg-obsidian hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition" title="حذف">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      mobileList.innerHTML = filtered
+        .map((w) => {
+          const vol = Math.round((Number(w.weight) || 0) * (Number(w.reps) || 0) * (Number(w.sets) || 1));
+          const isPr = Number(w.weight) > 0 && Number(w.weight) === prs[(w.exercise || '').trim()];
+          const prBadge = isPr
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 ltr-num">PR 🏆</span>`
+            : '';
+
+          return `
+            <div class="rounded-2xl bg-obsidian border border-borderDark p-4 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-extrabold text-white text-sm">${escapeHtml(w.exercise)}</span>
+                    ${prBadge}
+                  </div>
+                  <div class="flex items-center gap-2 text-[11px] text-slate-400">
+                    <span class="text-amber-400 font-bold">${escapeHtml(w.muscle)}</span>
+                    <span>•</span>
+                    <span class="ltr-num">${escapeHtml(w.date)}</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="openEditWorkout('${w.id}')" class="p-1.5 rounded-lg bg-card text-slate-400 hover:text-amber-400">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" onclick="confirmDeleteWorkout('${w.id}')" class="p-1.5 rounded-lg bg-card text-slate-400 hover:text-red-400">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center bg-card rounded-xl p-2.5 border border-borderDark">
+                <div>
+                  <div class="text-[10px] text-slate-400">الوزن</div>
+                  <div class="text-sm font-black text-amber-400">${escapeHtml(w.weight)} كجم</div>
+                </div>
+                <div>
+                  <div class="text-[10px] text-slate-400">عدات × سيت</div>
+                  <div class="text-sm font-black text-white ltr-num">${escapeHtml(w.reps)} × ${escapeHtml(w.sets)}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] text-slate-400">الحجم</div>
+                  <div class="text-sm font-black text-emerald-400 ltr-num">${vol}</div>
+                </div>
+              </div>
+              ${w.notes ? `<p class="text-xs text-slate-400">ملاحظة: ${escapeHtml(w.notes)}</p>` : ''}
+            </div>
+          `;
+        })
+        .join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openEditWorkout(id) {
+      const w = workouts.find((x) => String(x.id) === String(id));
+      if (!w) return;
+      document.getElementById('ew-id').value = w.id;
+      document.getElementById('ew-date').value = w.date || '';
+      document.getElementById('ew-muscle').value = w.muscle || 'صدر';
+      document.getElementById('ew-exercise').value = w.exercise || '';
+      document.getElementById('ew-weight').value = w.weight || 0;
+      document.getElementById('ew-reps').value = w.reps || 1;
+      document.getElementById('ew-sets').value = w.sets || 1;
+      document.getElementById('ew-notes').value = w.notes || '';
+      openModal('edit-workout-modal');
+    }
+
+    async function handleEditWorkoutSubmit(e) {
+      e.preventDefault();
+      if (!currentUser) return;
+      const id = document.getElementById('ew-id').value;
+      const payload = {
+        date: document.getElementById('ew-date').value,
+        muscle: document.getElementById('ew-muscle').value,
+        exercise: document.getElementById('ew-exercise').value.trim(),
+        weight: Number(document.getElementById('ew-weight').value) || 0,
+        reps: Number(document.getElementById('ew-reps').value) || 1,
+        sets: Number(document.getElementById('ew-sets').value) || 1,
+        notes: document.getElementById('ew-notes').value.trim(),
+      };
+
+      try {
+        const data = await apiFetch(`/api/workouts/${id}/update/`, {
+          method: 'POST',
+          body: payload,
+        });
+        workouts = workouts.map((w) => (String(w.id) === String(id) ? data.workout : w));
+        sortWorkouts();
+        updateKPIs();
+        renderMuscleFilterPills();
+        renderWorkoutHistory();
+        populateChartExercises();
+        renderProgressChart();
+        closeModal('edit-workout-modal');
+        showToast('تم تعديل التمرين بنجاح');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function confirmDeleteWorkout(id) {
+      if (!currentUser) return;
+      openConfirmModal('هل أنت متأكد من حذف هذا التمرين من سجلك؟', async () => {
+        try {
+          await apiFetch(`/api/workouts/${id}/delete/`, { method: 'POST' });
+          workouts = workouts.filter((w) => String(w.id) !== String(id));
+          updateKPIs();
+          renderMuscleFilterPills();
+          renderWorkoutHistory();
+          populateChartExercises();
+          renderProgressChart();
+          showToast('تم حذف التمرين بنجاح', 'info');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    // =====================================================
+    // الرسم البياني لتطور الأوزان (Chart.js)
+    // =====================================================
+    function populateChartExercises() {
+      const sel = document.getElementById('chart-exercise-select');
+      const prev = sel.value;
+      const unique = [...new Set(workouts.map((w) => (w.exercise || '').trim()).filter(Boolean))];
+
+      if (unique.length === 0) {
+        sel.innerHTML = `<option value="">لا توجد تمارين مسجلة</option>`;
+        return;
+      }
+
+      sel.innerHTML = unique.map((ex) => `<option value="${escapeHtml(ex)}">${escapeHtml(ex)}</option>`).join('');
+      if (prev && unique.includes(prev)) {
+        sel.value = prev;
+      } else {
+        sel.value = unique[0];
+      }
+    }
+
+    function renderProgressChart() {
+      const sel = document.getElementById('chart-exercise-select');
+      const selectedEx = sel.value;
+      const emptyEl = document.getElementById('chart-empty-state');
+      const canvas = document.getElementById('progress-chart');
+
+      const dataPoints = workouts
+        .filter((w) => (w.exercise || '').trim() === selectedEx)
+        .sort(
+          (a, b) =>
+            (a.date || '').localeCompare(b.date || '') ||
+            (a.createdAt || '').localeCompare(b.createdAt || '') ||
+            Number(a.id) - Number(b.id)
+        );
+
+      if (dataPoints.length === 0) {
+        emptyEl.classList.remove('hidden');
+        if (progressChartInstance) {
+          progressChartInstance.destroy();
+          progressChartInstance = null;
+        }
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      const labels = dataPoints.map((d) => d.date);
+      const weights = dataPoints.map((d) => Number(d.weight) || 0);
+
+      if (progressChartInstance) {
+        progressChartInstance.destroy();
+      }
+
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, 280);
+      grad.addColorStop(0, 'rgba(245, 158, 11, 0.35)');
+      grad.addColorStop(1, 'rgba(245, 158, 11, 0.0)');
+
+      progressChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'الوزن (كجم)',
+              data: weights,
+              borderColor: '#f59e0b',
+              backgroundColor: grad,
+              borderWidth: 3,
+              fill: true,
+              tension: 0.35,
+              pointBackgroundColor: '#10b981',
+              pointBorderColor: '#0b0e13',
+              pointBorderWidth: 2,
+              pointRadius: 5,
+              pointHoverRadius: 7,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#141923',
+              borderColor: '#f59e0b',
+              borderWidth: 1,
+              titleColor: '#fbbf24',
+              bodyColor: '#f8fafc',
+              padding: 12,
+              callbacks: {
+                label: (context) => {
+                  const pt = dataPoints[context.dataIndex];
+                  const vol = Math.round((Number(pt.weight) || 0) * (Number(pt.reps) || 0) * (Number(pt.sets) || 1));
+                  return [
+                    `الوزن: ${pt.weight} كجم`,
+                    `العدات × المجموعات: ${pt.reps} × ${pt.sets}`,
+                    `الحجم التدريبي: ${vol} كجم`,
+                  ];
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              ticks: { color: '#94a3b8', font: { family: 'Cairo', size: 11 } },
+              grid: { color: 'rgba(36, 44, 59, 0.5)' },
+            },
+            y: {
+              beginAtZero: false,
+              ticks: {
+                color: '#94a3b8',
+                font: { family: 'Cairo', size: 11 },
+                callback: (v) => `${v} كجم`,
+              },
+              grid: { color: 'rgba(36, 44, 59, 0.5)' },
+            },
+          },
+        },
+      });
+    }
+
+    // =====================================================
+    // تشغيل التطبيق وجلب البيانات الأولية من Django API
+    // =====================================================
+    async function bootstrapApp() {
+      switchTab('coaches');
+      defaultPricingDataUrl = generateDefaultPricingPoster();
+      applyPricingDisplay({ imageData: defaultPricingDataUrl });
+      if (window.lucide) lucide.createIcons();
+
+      try {
+        const state = await apiFetch('/api/state/');
+        coaches = state.coaches || [];
+        applyPricingDisplay(state.pricing || { imageData: defaultPricingDataUrl });
+        applyUserSession(state.user, state.workouts || []);
+      } catch (err) {
+        console.error('Bootstrap error:', err);
+        coaches = [];
+        applyUserSession(null, []);
+        showToast('تعذر تحميل البيانات من السيرفر، تأكد من تشغيل migrate و runserver', 'error');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', bootstrapApp);
+  </script>
+</body>
+</html>
