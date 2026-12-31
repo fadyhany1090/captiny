@@ -37,6 +37,8 @@ DEBUG = True
 
 # أضف دومين الموقع هنا عند النشر، مثال: ['osgym.com', 'www.osgym.com']
 ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['fadyhany0101.pythonanywhere.com', 'localhost', '127.0.0.1']
+
 
 
 
