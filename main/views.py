@@ -11,17 +11,19 @@ Routes include:
 - Workouts APIs: private per-user CRUD with automatic PR detection.
 """
 
+from io import BytesIO
 import json
 import secrets
 from datetime import date as dt_date
 from decimal import Decimal, InvalidOperation
 from urllib.parse import urlparse
 
-from PIL import Image
+from PIL import Image, ImageOps
 from django.conf import settings
 from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.core.files.base import ContentFile
 from django.db.models import Max
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
@@ -151,19 +153,34 @@ def _is_valid_http_url(url):
         return False
 
 
-def _validate_uploaded_image(uploaded_file):
-    """Verify uploaded file is a genuine image within the allowed size limit."""
+def _validate_and_compress_image(uploaded_file, max_width=1000, quality=80):
+    """Validate uploaded file, resize & compress to lightweight WebP, returning (file, error)."""
     if not uploaded_file:
-        return None
+        return None, None
     if uploaded_file.size > MAX_IMAGE_UPLOAD_BYTES:
-        return 'حجم الصورة كبير جداً، الحد الأقصى 8 ميجابايت.'
+        return None, 'حجم الصورة كبير جداً، الحد الأقصى 8 ميجابايت.'
     try:
         img = Image.open(uploaded_file)
-        img.verify()
-        uploaded_file.seek(0)
+        # Fix phone camera orientation (EXIF)
+        img = ImageOps.exif_transpose(img)
+        if img.mode in ('RGBA', 'P'):
+            img = img.convert('RGB')
+
+        # Resize down if wider than max_width
+        if img.width > max_width:
+            ratio = max_width / float(img.width)
+            new_height = int(float(img.height) * ratio)
+            img = img.resize((max_width, new_height), Image.Resampling.LANCZOS)
+
+        buffer = BytesIO()
+        img.save(buffer, format='WEBP', quality=quality, optimize=True)
+        buffer.seek(0)
+
+        base_name = uploaded_file.name.rsplit('.', 1)[0]
+        compressed_file = ContentFile(buffer.read(), name=f"{base_name}.webp")
+        return compressed_file, None
     except Exception:
-        return 'الملف المرفوع ليس صورة صالحة.'
-    return None
+        return None, 'الملف المرفوع ليس صورة صالحة.'
 
 
 def _get_cached_coaches_and_pricing():
@@ -419,7 +436,7 @@ def api_coach_create(request):
         return JsonResponse({'error': exp_err}, status=400)
 
     if uploaded_photo:
-        img_err = _validate_uploaded_image(uploaded_photo)
+        uploaded_photo, img_err = _validate_and_compress_image(uploaded_photo, max_width=800)
         if img_err:
             return JsonResponse({'error': img_err}, status=400)
         photo_url = ''
@@ -479,7 +496,7 @@ def api_coach_update(request, coach_id):
         return JsonResponse({'error': exp_err}, status=400)
 
     if uploaded_photo:
-        img_err = _validate_uploaded_image(uploaded_photo)
+        uploaded_photo, img_err = _validate_and_compress_image(uploaded_photo, max_width=800)
         if img_err:
             return JsonResponse({'error': img_err}, status=400)
         if coach.photo:
@@ -562,7 +579,7 @@ def api_pricing_update(request):
         return JsonResponse({'pricing': poster.to_dict()})
 
     if uploaded_image:
-        img_err = _validate_uploaded_image(uploaded_image)
+        uploaded_image, img_err = _validate_and_compress_image(uploaded_image, max_width=1200)
         if img_err:
             return JsonResponse({'error': img_err}, status=400)
         if poster.image:

@@ -1638,9 +1638,17 @@
       openModal('coach-form-modal');
     }
 
-    async function handleCoachFormSubmit(e) {
+        async function handleCoachFormSubmit(e) {
       e.preventDefault();
       if (!isOwner) return;
+
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalText = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = 'جاري الرفع والحفظ...';
+      }
+
       const id = document.getElementById('c-id').value;
       const formData = new FormData();
       formData.append('name', document.getElementById('c-name').value.trim());
@@ -1651,35 +1659,40 @@
       formData.append('certs', document.getElementById('c-certs').value.trim());
 
       const photoUrl = document.getElementById('c-photo-url').value.trim();
-      const file = document.getElementById('c-photo-file').files[0];
-      if (file) {
-        formData.append('photo', file);
-      } else if (photoUrl) {
-        formData.append('photo_url', photoUrl);
+      if (photoUrl) formData.append('photo_url', photoUrl);
+
+      const photoFileInput = document.getElementById('c-photo-file');
+      if (photoFileInput && photoFileInput.files && photoFileInput.files[0]) {
+        formData.append('photo', photoFileInput.files[0]);
       }
 
+      const endpoint = id ? `/api/coaches/${id}/update/` : '/api/coaches/create/';
+
       try {
+        const data = await apiFetch(endpoint, {
+          method: 'POST',
+          body: formData,
+        });
         if (id) {
-          const data = await apiFetch(`/api/coaches/${id}/update/`, {
-            method: 'POST',
-            body: formData,
-          });
-          coaches = coaches.map((c) => (String(c.id) === String(id) ? data.coach : c));
-          showToast('تم تحديث بيانات الكابتن بنجاح');
+          const idx = coaches.findIndex((c) => String(c.id) === String(id));
+          if (idx !== -1) coaches[idx] = data.coach;
+          showToast('تم تحديث بيانات الكابتن بنجاح!');
         } else {
-          const data = await apiFetch('/api/coaches/create/', {
-            method: 'POST',
-            body: formData,
-          });
           coaches.push(data.coach);
-          showToast('تم إضافة الكابتن بنجاح');
+          showToast('تم إضافة الكابتن بنجاح!');
         }
         renderCoachesGrid();
         closeModal('coach-form-modal');
       } catch (err) {
         showToast(err.message, 'error');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalText;
+        }
       }
     }
+
 
     function confirmDeleteCoach(id) {
       const c = coaches.find((x) => String(x.id) === String(id));
