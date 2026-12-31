@@ -1850,20 +1850,30 @@
       }
     }
 
-    async function savePricingImage() {
-      if (!isOwner) {
-        showToast('هذه الميزة متاحة لمالك الجيم فقط', 'error');
-        return;
-      }
+       async function savePricingImage() {
+      if (!isOwner) return;
+
       const btn = document.getElementById('btn-save-pricing');
-      btn.disabled = true;
+      const originalHtml = btn ? btn.innerHTML : '';
+      const caption = document.getElementById('pricing-caption-input').value.trim();
 
       const formData = new FormData();
-      formData.append('caption', document.getElementById('pricing-caption-input').value.trim());
-      if (pendingPriceMode === 'file' && pendingPriceFile) {
-        formData.append('image', pendingPriceFile);
-      } else if (pendingPriceMode === 'url' && pendingPriceUrl) {
-        formData.append('image_url', pendingPriceUrl);
+      formData.append('caption', caption);
+
+      if (pendingPriceMode === 'file') {
+        if (pendingPriceFile) {
+          formData.append('image', pendingPriceFile);
+        }
+      } else {
+        const urlVal = (pendingPriceUrl || document.getElementById('pricing-url-input').value || '').trim();
+        if (urlVal) {
+          formData.append('image_url', urlVal);
+        }
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = 'جاري الرفع والحفظ...';
       }
 
       try {
@@ -1871,17 +1881,47 @@
           method: 'POST',
           body: formData,
         });
-        applyPricingDisplay(data.pricing);
+
+        // تحديث صورة الأسعار المعروضة فوراً
+        const pricing = data.pricing || {};
+        const displayImg = document.getElementById('pricing-display-img');
+        const lightboxImg = document.getElementById('lightbox-img');
+        const displayCaption = document.getElementById('pricing-display-caption');
+        const updatedAtEl = document.getElementById('pricing-updated-at');
+
+        const activeUrl = pricing.imageUrl || defaultPricingDataUrl;
+        if (displayImg) displayImg.src = activeUrl;
+        if (lightboxImg) lightboxImg.src = activeUrl;
+        if (displayCaption && pricing.caption) displayCaption.textContent = pricing.caption;
+        if (updatedAtEl && pricing.updatedAt) updatedAtEl.textContent = pricing.updatedAt;
+
+        // تصفير حالة الرفع المؤقتة
         pendingPriceFile = null;
         pendingPriceUrl = '';
-        document.getElementById('pricing-file-input').value = '';
-        document.getElementById('pricing-url-input').value = '';
-        setPricingPreview('');
-        showToast('تم نشر صورة الأسعار الجديدة بنجاح! تظهر الآن للجميع 🎉');
+        const fileInput = document.getElementById('pricing-file-input');
+        if (fileInput) fileInput.value = '';
+        const urlInput = document.getElementById('pricing-url-input');
+        if (urlInput) urlInput.value = '';
+
+        const previewImg = document.getElementById('pricing-preview-img');
+        const previewPlaceholder = document.getElementById('pricing-preview-placeholder');
+        if (previewImg) {
+          previewImg.src = '';
+          previewImg.classList.add('hidden');
+        }
+        if (previewPlaceholder) {
+          previewPlaceholder.classList.remove('hidden');
+        }
+
+        showToast('تم حفظ ونشر صورة الأسعار بنجاح!');
       } catch (err) {
-        showToast(err.message, 'error');
+        showToast(err.message || 'تعذر حفظ صورة الأسعار', 'error');
       } finally {
-        btn.disabled = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = originalHtml;
+          refreshIcons();
+        }
       }
     }
 
